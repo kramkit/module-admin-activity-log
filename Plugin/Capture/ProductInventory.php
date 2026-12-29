@@ -122,6 +122,13 @@ class ProductInventory
         return (int) $this->owner->getAttributeSetId() ?: null;
     }
 
+    /** Only the exact object currently being audited can share auxiliary product reads. */
+    public function tracks(Product $product): bool
+    {
+        return $this->owner === $product && $this->sku !== null && !$this->sync && !$this->pending
+            && $product->getSku() === $this->sku;
+    }
+
     public function lookupSku(): ?string
     {
         return $this->sync && !$this->pending && !$this->before ? $this->sku : null;

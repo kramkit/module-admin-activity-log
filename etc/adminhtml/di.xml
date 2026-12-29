@@ -24,4 +24,7 @@
     <type name="Magento\Ui\Controller\Adminhtml\Export\GridToXml">
         <plugin name="kramkit_activity_case_exports" type="KramKit\AdminActivityLog\Plugin\CaseExportsOnly"/>
     </type>
+    <type name="Magento\Catalog\Model\ProductLink\CollectionProvider\LinkedMapProvider">
+        <plugin name="kramkit_activity_empty_links" type="KramKit\AdminActivityLog\Plugin\Capture\EmptyProductLinks"/>
+    </type>
 </config>

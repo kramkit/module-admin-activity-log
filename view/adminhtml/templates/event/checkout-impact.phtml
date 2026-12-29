@@ -1,0 +1,89 @@
+<?php
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\Event\CheckoutImpact $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$report = $block->getReport();
+if ($report === null) {
+    return;
+}
+?>
+<section class="admin__page-section" id="checkout-impact">
+    <div class="admin__page-section-title">
+        <h2 class="title"><?= $escaper->escapeHtml(__('Checkout Impact')) ?></h2>
+    </div>
+    <?php if ($report['state'] !== 'available'): ?>
+        <div class="message message-notice">
+            <?= $escaper->escapeHtml($report['state'] === 'missing'
+                ? __('The recorded scope %1 has no matching storefront scope today.', $report['scope'])
+                : __('Current checkout configuration could not be read.')) ?>
+        </div>
+    <?php else: ?>
+        <p>
+            <strong><?= $escaper->escapeHtml(__('Current stored row at %1', $report['scope'])) ?></strong><br/>
+            <?= $escaper->escapeHtml($block->storedLabel($report['current'], $report['kind'])) ?>.
+            <?= $escaper->escapeHtml($block->historyLabel($report['history_comparison'])) ?>
+        </p>
+        <?php if ($report['views'] === []): ?>
+            <div class="message message-notice">
+                <?= $escaper->escapeHtml($report['page'] > 1
+                    ? __('There are no current storefront views on this page.')
+                    : __('There are no current storefront views in this scope.')) ?>
+                <?php if ($report['page'] > 1): ?>
+                    <a href="<?= $escaper->escapeUrl($block->pageUrl(1)) ?>">
+                        <?= $escaper->escapeHtml(__('First Page')) ?>
+                    </a>
+                <?php endif; ?>
+            </div>
+        <?php else: ?>
+            <p><?= $escaper->escapeHtml(__('The stored source is the closest database row in the store view, website, and Default chain. Magento’s resolved value can also reflect module defaults, deployment configuration, or cached configuration. Review those sources if the values differ.')) ?></p>
+            <div class="kramkit-activity-scroll" tabindex="0" role="region"
+                 aria-label="<?= $escaper->escapeHtmlAttr(__('Checkout configuration by store view')) ?>">
+                <table class="data-grid">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Store View')) ?></th>
+                            <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Stored Source')) ?></th>
+                            <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Stored Value')) ?></th>
+                            <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Magento Scoped Value')) ?></th>
+                            <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Comparison')) ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($report['views'] as $row): ?>
+                        <tr>
+                            <th scope="row">
+                                <?= $escaper->escapeHtml(__('%1 (stores/%2)', $row['store_name'], $row['store_id'])) ?>
+                                <br/><?= $escaper->escapeHtml(__('%1 (websites/%2)', $row['website_name'], $row['website_id'])) ?>
+                                <?php if (!(bool) $row['is_active']): ?>
+                                    <br/><strong><?= $escaper->escapeHtml(__('Disabled store view')) ?></strong>
+                                <?php endif; ?>
+                            </th>
+                            <td><?= $escaper->escapeHtml($block->sourceLabel($row)) ?></td>
+                            <td><?= $escaper->escapeHtml($block->storedLabel($row['stored'], $report['kind'])) ?></td>
+                            <td><?= $escaper->escapeHtml($block->resolvedLabel($row['resolved'], $report['kind'])) ?></td>
+                            <td><?= $escaper->escapeHtml($block->comparisonLabel($row['comparison'])) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php if ($report['page'] > 1 || $report['has_next']): ?>
+                <nav class="admin__data-grid-pager" aria-label="<?= $escaper->escapeHtmlAttr(__('Store view pages')) ?>">
+                    <?php if ($report['page'] > 1): ?>
+                        <a class="action-secondary" href="<?= $escaper->escapeUrl($block->pageUrl($report['page'] - 1)) ?>">
+                            <?= $escaper->escapeHtml(__('Previous')) ?>
+                        </a>
+                    <?php endif; ?>
+                    <span><?= $escaper->escapeHtml(__('Page %1', $report['page'])) ?></span>
+                    <?php if ($report['has_next']): ?>
+                        <a class="action-secondary" href="<?= $escaper->escapeUrl($block->pageUrl($report['page'] + 1)) ?>">
+                            <?= $escaper->escapeHtml(__('Next')) ?>
+                        </a>
+                    <?php endif; ?>
+                </nav>
+            <?php endif; ?>
+        <?php endif; ?>
+    <?php endif; ?>
+    <h3><?= $escaper->escapeHtml(__('Verify on the Storefront')) ?></h3>
+    <p><?= $escaper->escapeHtml($block->storefrontCheck($report['path'])) ?></p>
+    <p><?= $escaper->escapeHtml(__('Use the intended store view and a representative cart. Checkout behavior also depends on address eligibility, cart conditions, and installed extensions.')) ?></p>
+</section>

@@ -9,6 +9,7 @@ use KramKit\AdminActivityLog\Model\Evidence\Intake;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\ConnectionException;
 use Magento\Framework\DB\Adapter\DeadlockException;
+use Magento\Framework\DB\Adapter\DuplicateException;
 use Magento\Framework\DB\Adapter\LockWaitException;
 use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -116,7 +117,7 @@ class EventRecorder implements ResetAfterRequestInterface
                 return;
             } catch (ConnectionException | DeadlockException | LockWaitException $error) {
                 throw $error;
-            } catch (\Zend_Db_Statement_Exception $error) {
+            } catch (DuplicateException | \Zend_Db_Statement_Exception $error) {
                 // A rejected InnoDB statement has no partial rows. Isolate invalid data below.
             }
         }

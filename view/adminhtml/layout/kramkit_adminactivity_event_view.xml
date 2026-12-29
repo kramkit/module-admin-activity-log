@@ -5,7 +5,11 @@
     <body>
         <referenceContainer name="content">
             <block class="KramKit\AdminActivityLog\Block\Adminhtml\EventDetails" name="kramkit.adminactivity.event"
-                   template="KramKit_AdminActivityLog::event/view.phtml"/>
+                   template="KramKit_AdminActivityLog::event/view.phtml">
+                <block class="KramKit\AdminActivityLog\Block\Adminhtml\Event\CheckoutImpact"
+                       name="kramkit.adminactivity.event.checkout_impact" as="checkout_impact"
+                       template="KramKit_AdminActivityLog::event/checkout-impact.phtml"/>
+            </block>
         </referenceContainer>
     </body>
 </page>

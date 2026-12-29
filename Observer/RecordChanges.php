@@ -106,11 +106,29 @@ class RecordChanges implements ObserverInterface, ResetAfterRequestInterface
             !$after => 'deleted',
             default => 'updated',
         };
+        $event = $type . '.' . $action;
+        $sku = $after['default/0']['sku'] ?? $before['default/0']['sku'] ?? null;
+        $scopes = $this->diff->byScope($before, $after);
 
         // Each row participates in the same default-connection transaction as the model write.
-        foreach ($this->diff->byScope($before, $after) as $scope => $changes) {
+        if ($type === 'product' && (count($before) > 1 || count($after) > 1) && $scopes->valid()) {
+            // A product can have several stored scopes even when only one changes.
+            $firstScope = $scopes->key();
+            $firstChanges = $scopes->current();
+            $scopes->next();
+            if ($scopes->valid()) {
+                $this->recorder->recordProducts(
+                    $this->scopedProductEvents([$event, $id, $firstChanges, $firstScope, $sku], $scopes),
+                    $snapshot['actor_id'],
+                    $snapshot['actor_name']
+                );
+                return;
+            }
+            $scopes = [$firstScope => $firstChanges];
+        }
+        foreach ($scopes as $scope => $changes) {
             $this->recorder->record(
-                $type . '.' . $action,
+                $event,
                 'success',
                 $snapshot['actor_id'],
                 $snapshot['actor_name'],
@@ -118,8 +136,18 @@ class RecordChanges implements ObserverInterface, ResetAfterRequestInterface
                 $id,
                 $changes,
                 $scope,
-                $after['default/0']['sku'] ?? $before['default/0']['sku'] ?? null
+                $sku
             );
+        }
+    }
+
+    /** @param array{string, string, array, string, ?string} $first */
+    private function scopedProductEvents(array $first, \Generator $remaining): \Generator
+    {
+        yield $first;
+        [$event, $id, , , $sku] = $first;
+        foreach (new \NoRewindIterator($remaining) as $scope => $changes) {
+            yield [$event, $id, $changes, $scope, $sku];
         }
     }
 
