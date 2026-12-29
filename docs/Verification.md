@@ -1,6 +1,6 @@
 # Verification and release limits
 
-Local qualification · 1.0.1 · 29 December 2026
+Local qualification · 1.1.0 · 29 December 2026
 
 Run destructive checks only on a disposable Magento installation with synthetic records and disabled outbound mail. Preserve an untouched backup before testing the optional database guard. Release qualification used isolated installations. No merchant pilot or independent usability trial was conducted.
 
@@ -19,6 +19,27 @@ KRAMKIT_ACTIVITY_INTEGRATION=1 vendor/bin/phpunit -c dev/tests/integration/phpun
 ```
 
 The Magento test runner must bootstrap the module on the isolated database. Some distributions ship a sample runner configuration that must first be copied and configured. For a custom integration bootstrap, pass its path with `--bootstrap` and select `--no-configuration`. Never opt into these tests on a live shop.
+
+## 1.1.0 verification
+
+On an isolated test database, also set `KRAMKIT_ACTIVITY_CORRECTION_INTEGRATION=1` to exercise database triggers and committed approval. Start without any of the five new guards installed. Run without an outer transaction. The test creates and removes a temporary website, synthetic administrators, per-path guards and configuration changes. Confirm that no temporary routes, users or triggers remain. Never enable these tests on a merchant database.
+
+* Compare the returned attribute objects and order with the original repository, then alter membership inside a transaction and roll back. Confirm that changed collection handlers use the standard path.
+* Use the native email template with the injected test transport. Confirm disabled behavior, separate quotas, role removal, preparation retry and uncertain handoff without duplicate dispatch. Real inbox placement depends on the store's mail relay.
+* Exercise each added website setting with both native and module permissions. Attempt self-approval, revoke access after a request, change a value away and back, and force a failed receipt. Check that successful writes have one receipt and that the rejected plans cannot overwrite current data.
+
+The final local run covered 18,000 paired native saves of a stocked simple product with a global EUR price. Both Open Source versions used PHP 8.4.18 and one dedicated MySQL 8.4.8 server with a 256 MiB buffer pool, REPEATABLE READ and a log flush at commit. Detection was on, forwarding and email were off. The serial tests alternated which side saved first. Parallel tests used two writers per side on separate products. Nine 500-pair series ran per profile, with three groups of three series. Each series and each group had a p95 change strictly below 5%. The percentage compares the nearest-rank p95 with the module to the p95 without it.
+
+| Version | Writers per installation | Control p95, ms | Module p95, ms | Highest change in a single series |
+|---|---:|---:|---:|---:|
+| 2.4.8-p5 | 1 | 16.489 | 15.927 | +3.54% |
+| 2.4.8-p5 | 2 | 18.846 | 18.527 | +2.13% |
+| 2.4.9 | 1 | 10.795 | 10.544 | −1.77% |
+| 2.4.9 | 2 | 23.312 | 22.993 | +4.90% |
+
+The p95 times pool all 4,500 pairs per row. The tightest individual series had only 0.017 ms of margin. An earlier build on a busier host with a 128 MiB database buffer missed the limit in three of 36 series. Host load and database conditions affect these results. The worker’s median paired peak allocation was 2 MiB higher with the module. Test actual product types, traffic and extensions locally. Browser rendering, authentication, background processing and mail latency are outside this measurement.
+
+Both installations also exercised Magento’s SMTP transport against an isolated local receiver. Running the email job twice produced one message with a link to the recorded finding. Delivery to a merchant mailbox requires a working relay.
 
 ## 1.0.1 editor verification
 

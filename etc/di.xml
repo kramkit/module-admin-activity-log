@@ -1,6 +1,32 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <virtualType name="KramKitAdminActivityFreshAclRoles" type="Magento\Authorization\Model\Acl\Loader\Role">
+        <arguments>
+            <argument name="aclDataCache" xsi:type="object">KramKit\AdminActivityLog\Model\UncachedAclData</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="KramKitAdminActivityFreshAclRules" type="Magento\Authorization\Model\Acl\Loader\Rule">
+        <arguments>
+            <argument name="aclDataCache" xsi:type="object">KramKit\AdminActivityLog\Model\UncachedAclData</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="KramKitAdminActivityFreshAcl" type="Magento\Framework\Acl\Builder">
+        <arguments>
+            <argument name="roleLoader" xsi:type="object">KramKitAdminActivityFreshAclRoles</argument>
+            <argument name="ruleLoader" xsi:type="object">KramKitAdminActivityFreshAclRules</argument>
+        </arguments>
+    </virtualType>
+    <type name="KramKit\AdminActivityLog\Model\Evidence\FindingEmailMessage">
+        <arguments>
+            <argument name="acl" xsi:type="object">KramKitAdminActivityFreshAcl</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\AdminActivityLog\Model\Correction\Plans">
+        <arguments>
+            <argument name="acl" xsi:type="object">KramKitAdminActivityFreshAcl</argument>
+        </arguments>
+    </type>
     <preference for="KramKit\AdminActivityLog\Api\CaptureJournalInterface" type="KramKit\AdminActivityLog\Model\Capture\AdapterJournal"/>
     <type name="Magento\Framework\Console\CommandList">
         <arguments>
@@ -26,6 +52,12 @@
     </type>
     <type name="Magento\User\Model\ResourceModel\User">
         <plugin name="kramkit_activity_UserDelete" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureUserDelete"/>
+    </type>
+    <type name="Magento\Eav\Model\AttributeRepository">
+        <plugin name="kramkit_activity_attribute_codes" type="KramKit\AdminActivityLog\Plugin\Capture\AttributeCodes"/>
+    </type>
+    <type name="Magento\Eav\Model\ResourceModel\Entity\Attribute\Collection">
+        <plugin name="kramkit_activity_attribute_codes" type="KramKit\AdminActivityLog\Plugin\Capture\AttributeCodes"/>
     </type>
     <type name="Magento\Catalog\Model\ResourceModel\Product">
         <plugin name="kramkit_activity_product_inventory" type="KramKit\AdminActivityLog\Plugin\Capture\ProductInventory"/>

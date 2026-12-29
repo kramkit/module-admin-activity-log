@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace KramKit\AdminActivityLog\Console\Command;
 
 use KramKit\AdminActivityLog\Model\Correction\Revision;
+use KramKit\AdminActivityLog\Model\Correction\Targets;
 use Magento\Framework\Exception\LocalizedException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -20,9 +21,15 @@ class CorrectionRevisionCommand extends Command
 
     protected function configure(): void
     {
-        $this->setDescription('Inspect or manage the database guard for reviewed website shipping corrections.')
+        $this->setDescription('Inspect or manage the database guard for reviewed website configuration corrections.')
             ->addArgument('operation', InputArgument::OPTIONAL, 'status, install or remove', 'status')
-            ->addOption('target', null, InputOption::VALUE_REQUIRED, 'flat-rate or free-shipping', 'flat-rate')
+            ->addOption(
+                'target',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'Available targets: ' . implode(', ', array_column(Targets::all(), 'command')),
+                'flat-rate'
+            )
             ->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm the requested trigger change.');
     }
 
@@ -38,13 +45,10 @@ class CorrectionRevisionCommand extends Command
             return self::INVALID;
         }
 
-        $path = match ($input->getOption('target')) {
-            'flat-rate' => Revision::PATH,
-            'free-shipping' => Revision::THRESHOLD,
-            default => null,
-        };
-        if ($path === null) {
-            $output->writeln('<error>Choose --target=flat-rate or --target=free-shipping.</error>');
+        $targets = array_map(static fn (array $setting): string => $setting['command'], Targets::all());
+        $path = array_search($input->getOption('target'), $targets, true);
+        if ($path === false) {
+            $output->writeln('<error>Choose a target from --help.</error>');
             return self::INVALID;
         }
         try {

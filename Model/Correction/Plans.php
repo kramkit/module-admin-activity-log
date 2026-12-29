@@ -7,8 +7,8 @@ use KramKit\AdminActivityLog\Model\EventRecorder;
 use Magento\Backend\Model\Auth\Session;
 use Magento\Config\Model\Config\Reader\Source\Deployed\SettingChecker;
 use Magento\Framework\Acl\Builder;
-use Magento\Framework\App\Cache\TypeListInterface;
-use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\App\Config\Initial;
+use Magento\Framework\App\Config\ReinitableConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\User\Model\ResourceModel\User as UserResource;
@@ -26,8 +26,8 @@ class Plans
         private readonly UserResource $userResource,
         private readonly Builder $acl,
         private readonly SettingChecker $deployment,
-        private readonly ScopeConfigInterface $scopeConfig,
-        private readonly TypeListInterface $cache,
+        private readonly Initial $initialConfig,
+        private readonly ReinitableConfigInterface $runtimeConfig,
         private readonly EventRecorder $events,
         private readonly LoggerInterface $logger
     ) {
@@ -35,21 +35,20 @@ class Plans
 
     public function preview(int $sourceId): array
     {
-        $this->requireAccess($this->actor(), Policy::REQUEST_PERMISSION);
-
-        return $this->run(fn (): array => $this->snapshot($sourceId));
+        return $this->run(fn (): array => $this->snapshot(
+            $sourceId,
+            $this->allowedPaths($this->actor(), Policy::REQUEST_PERMISSION)
+        ));
     }
 
     public function propose(int $sourceId, string $reason, string $reviewed): int
     {
         $requester = $this->actor();
-        if (!isset($this->policy->reasons()[$reason])) {
-            throw new LocalizedException(__('Choose a correction reason.'));
-        }
-
         return $this->run(function () use ($sourceId, $reason, $requester, $reviewed): int {
-            $this->requireAccess($requester, Policy::REQUEST_PERMISSION);
-            $review = $this->snapshot($sourceId);
+            $review = $this->snapshot($sourceId, $this->allowedPaths($requester, Policy::REQUEST_PERMISSION));
+            if (!isset($this->policy->reasons($review['path'] ?? Targets::FLAT_RATE)[$reason])) {
+                throw new LocalizedException(__('Choose a correction reason.'));
+            }
             if (!hash_equals($this->policy->fingerprint($review), $reviewed)) {
                 throw new LocalizedException(__('The reviewed configuration changed. Open the source event again.'));
             }
@@ -85,31 +84,31 @@ class Plans
     public function detail(int $id): array
     {
         $plan = $this->load($id);
-        if ((int) $plan['requester_id'] !== $this->actor()) {
-            $this->requireAccess($this->actor(), Policy::APPROVE_PERMISSION);
-        } else {
-            $this->requireAccess($this->actor(), Policy::REQUEST_PERMISSION);
-        }
+        $actor = $this->actor();
+        $permission = (int) $plan['requester_id'] === $actor ? Policy::REQUEST_PERMISSION : Policy::APPROVE_PERMISSION;
+        $this->requirePath($plan['review']['path'] ?? Targets::FLAT_RATE, $this->allowedPaths($actor, $permission));
 
         return $plan;
     }
 
     public function pending(int $before): array
     {
-        $this->requireAccess($this->actor(), Policy::APPROVE_PERMISSION);
+        $paths = $this->allowedPaths($this->actor(), Policy::APPROVE_PERMISSION);
         $db = $this->resource->getConnection();
-        $query = $db->select()->from($this->table(), [
+        $query = $db->select()->from(['plan' => $this->table()], [
             'plan_id', 'source_event_id', 'requester_id', 'reason_code', 'expires_at', 'review',
-        ])->where('status = ?', 'pending')->where('expires_at > ?', gmdate('Y-m-d H:i:s'))
-            ->order('plan_id DESC')->limit(51);
+        ])->joinInner(['source' => $this->eventTable()], 'source.event_id = plan.source_event_id', [])
+            ->where('source.entity_id IN (?)', $paths)
+            ->where('plan.status = ?', 'pending')->where('plan.expires_at > ?', gmdate('Y-m-d H:i:s'))
+            ->order('plan.plan_id DESC')->limit(51);
         if ($before > 0) {
-            $query->where('plan_id < ?', $before);
+            $query->where('plan.plan_id < ?', $before);
         }
 
         $rows = $db->fetchAll($query);
         foreach ($rows as &$row) {
             $review = json_decode($row['review'], true, flags: JSON_THROW_ON_ERROR);
-            $row['path'] = $review['path'] ?? Revision::PATH;
+            $row['path'] = $review['path'] ?? Targets::FLAT_RATE;
             $row['website_code'] = $review['websiteCode'];
             unset($row['review']);
         }
@@ -129,10 +128,11 @@ class Plans
     private function resolve(int $id, string $fingerprint, bool $apply): int
     {
         $approverId = $this->actor();
-        $this->requireAccess($approverId, Policy::APPROVE_PERMISSION);
-
         $receipt = $this->run(function () use ($id, $approverId, $fingerprint, $apply): int {
+            $paths = $this->allowedPaths($approverId, Policy::APPROVE_PERMISSION);
             $plan = $this->load($id, true);
+            $path = $plan['review']['path'] ?? Targets::FLAT_RATE;
+            $this->requirePath($path, $paths);
             if (!hash_equals($this->policy->fingerprint($plan['review']), $fingerprint)) {
                 throw new LocalizedException(__('Open the correction plan and review it again.'));
             }
@@ -147,7 +147,6 @@ class Plans
                 throw new LocalizedException(__('The correction plan has already been resolved or expired.'));
             }
 
-            $this->requireAccess($approverId, Policy::APPROVE_PERMISSION);
             if (!$apply) {
                 // A stale or unavailable configuration can still be declined without writing to it.
                 $receipt = $this->events->record(
@@ -161,8 +160,8 @@ class Plans
                 return $this->complete($id, $approverId, $status, $receipt);
             }
 
-            $this->requireAccess((int) $plan['requester_id'], Policy::REQUEST_PERMISSION);
-            $review = $this->snapshot((int) $plan['source_event_id']);
+            $this->requirePath($path, $this->allowedPaths((int) $plan['requester_id'], Policy::REQUEST_PERMISSION));
+            $review = $this->snapshot((int) $plan['source_event_id'], [$path]);
             if ($review !== $plan['review'] || $review['revision'] !== (int) $plan['expected_revision']
                 || $this->expired($plan)
             ) {
@@ -175,7 +174,7 @@ class Plans
                 'success',
                 $approverId,
                 entityType: 'config',
-                entityId: $review['path'] ?? Revision::PATH,
+                entityId: $path,
                 changes: ['value' => [
                     'before' => $review['recordedAfter'],
                     'after' => $review['recordedBefore'],
@@ -193,7 +192,7 @@ class Plans
         }
 
         try {
-            $this->cache->cleanType('config');
+            $this->runtimeConfig->reinit();
         } catch (\Throwable $error) {
             $this->logger->error('Correction committed but Magento configuration cache refresh failed.', [
                 'type' => $error::class,
@@ -229,7 +228,7 @@ class Plans
         return (int) $this->session->getUser()?->getId();
     }
 
-    private function requireAccess(int $userId, string $permission): void
+    private function allowedPaths(int $userId, string $permission): array
     {
         $user = $this->users->create();
         if ($userId > 0) {
@@ -237,11 +236,24 @@ class Plans
         }
         $role = $user->getId() && $user->getIsActive() ? $user->getAclRole() : null;
         $acl = $this->acl->resetRuntimeAcl()->getAcl();
-        if (!$role || !$acl->hasRole($role)
-            || !$acl->isAllowed($role, $permission)
-            || !$acl->isAllowed($role, Policy::WRITE_PERMISSION)
-        ) {
-            throw new LocalizedException(__('This action requires activity correction and Magento shipping permissions.'));
+        $paths = [];
+        if ($role && $acl->hasRole($role) && $acl->isAllowed($role, $permission)) {
+            foreach (Targets::all() as $path => ['permission' => $resource]) {
+                if ($acl->hasResource($resource) && $acl->isAllowed($role, $resource)) {
+                    $paths[] = $path;
+                }
+            }
+        }
+        if (!$paths) {
+            throw new LocalizedException(__('This action requires activity correction and Magento configuration permissions.'));
+        }
+        return $paths;
+    }
+
+    private function requirePath(string $path, array $allowed): void
+    {
+        if (!in_array($path, $allowed, true)) {
+            throw new LocalizedException(__('This action requires Magento permission for the selected setting.'));
         }
     }
 
@@ -257,11 +269,11 @@ class Plans
         return $plan;
     }
 
-    private function snapshot(int $sourceId): array
+    private function snapshot(int $sourceId, array $allowed): array
     {
         $db = $this->resource->getConnection();
         $source = $db->fetchRow(
-            $db->select()->from($this->resource->getTableName('kramkit_admin_activity_event'))
+            $db->select()->from($this->eventTable())
                 ->where('event_id = ?', $sourceId)->forUpdate(true)
         );
         if ($source === false) {
@@ -269,7 +281,8 @@ class Plans
         }
 
         $review = $this->policy->source($source);
-        $path = $review['path'] ?? Revision::PATH;
+        $path = $review['path'] ?? Targets::FLAT_RATE;
+        $this->requirePath($path, $allowed);
         $guard = $this->guard->forPath($path);
         $epoch = $guard->requireEpoch();
         $id = $review['websiteId'];
@@ -277,11 +290,13 @@ class Plans
             $db->select()->from($this->resource->getTableName('store_website'), 'code')
                 ->where('website_id = ?', $id)->forUpdate(true)
         );
+        [$section, $group, $field] = explode('/', $path);
         if ($websiteCode === false
             || $this->deployment->isReadOnly($path, 'default')
             || $this->deployment->isReadOnly($path, 'websites', $websiteCode)
+            || isset($this->initialConfig->getData('websites|' . $websiteCode)[$section][$group][$field])
         ) {
-            throw new LocalizedException(__('The website is unavailable or its shipping setting is deployment-managed.'));
+            throw new LocalizedException(__('The website is unavailable or its setting is deployment-managed.'));
         }
 
         // Core rows precede their revision rows in the same lock order used by the triggers.
@@ -295,10 +310,9 @@ class Plans
         }
 
         $review['websiteCode'] = (string) $websiteCode;
-        $fallback = $parent ?? $this->scopeConfig->getValue($path);
-        // The Free Shipping module can have no configured minimum. Do not invent a numeric default.
-        $review['parentValue'] = $path === Revision::THRESHOLD && $fallback === null
-            ? null : $this->policy->numeric($fallback);
+        // If no default row exists, use the initial configuration without a cached database value.
+        $fallback = $parent ?? $this->initialConfig->getData('default')[$section][$group][$field] ?? null;
+        $review['parentValue'] = $this->policy->defaultValue($path, $fallback);
 
         return $review;
     }
@@ -307,19 +321,25 @@ class Plans
     {
         $db = $this->resource->getConnection();
         $row = $db->fetchRow(
-            $db->select()->from($this->resource->getTableName('core_config_data'), 'value')
+            $db->select()->from($this->resource->getTableName('core_config_data'), ['path', 'scope', 'value'])
                 ->where('scope = ?', $scope)->where('scope_id = ?', $id)->where('path = ?', $path)
                 ->forUpdate(true)
         );
 
-        return $row === false ? null : $this->policy->numeric($row['value']);
+        if ($row === false) {
+            return null;
+        }
+        if ($row['path'] !== $path || $row['scope'] !== $scope) {
+            throw new LocalizedException(__('The stored configuration target has an unsupported spelling.'));
+        }
+        return $this->policy->storedValue($path, $row['value']);
     }
 
     private function apply(array $review): void
     {
         $db = $this->resource->getConnection();
         $table = $this->resource->getTableName('core_config_data');
-        $path = $review['path'] ?? Revision::PATH;
+        $path = $review['path'] ?? Targets::FLAT_RATE;
         $guard = $this->guard->forPath($path);
         $where = [
             'scope = ?' => 'websites',
@@ -372,5 +392,10 @@ class Plans
     private function table(): string
     {
         return $this->resource->getTableName('kramkit_admin_activity_correction');
+    }
+
+    private function eventTable(): string
+    {
+        return $this->resource->getTableName('kramkit_admin_activity_event');
     }
 }

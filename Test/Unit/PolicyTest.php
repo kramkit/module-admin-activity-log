@@ -12,7 +12,7 @@ use Magento\Framework\App\DeploymentConfig;
 use Magento\Framework\App\RequestInterface;
 use PHPUnit\Framework\TestCase;
 
-final class PolicyTest extends TestCase
+class PolicyTest extends TestCase
 {
     public function testUntrustedTrafficCannotSelectItsOwnNetworkAddress(): void
     {
@@ -47,6 +47,12 @@ final class PolicyTest extends TestCase
         self::assertFalse(PolicyValue::valid($ids, '1, 0'));
         self::assertFalse(PolicyValue::valid($ids, '1, example'));
         self::assertFalse(PolicyValue::valid($ids, implode(',', range(1, 33))));
+        self::assertTrue(PolicyValue::valid($root . 'evidence/email_enabled', '0'));
+        self::assertFalse(PolicyValue::valid($root . 'evidence/email_enabled', 'yes'));
+        $emailIds = $root . 'evidence/email_recipient_ids';
+        self::assertTrue(PolicyValue::valid($emailIds, '1, 4, 21'));
+        self::assertFalse(PolicyValue::valid($emailIds, 'recipient@example.test'));
+        self::assertFalse(PolicyValue::valid($emailIds, implode(',', range(1, 33))));
     }
 
     public function testRetentionGroupsSeparateActorAndBusinessRecords(): void

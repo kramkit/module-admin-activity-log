@@ -1,5 +1,12 @@
 # Change history
 
+## 1.1.0 · 2026-12-29
+
+* Opt in to email alerts for new findings. The worker checks current Admin access, limits messages per recipient and exposes uncertain handoffs for manual review. See [email delivery](docs/Evidence.md).
+* Review website overrides for Flat Rate and Free Shipping availability, guest checkout, minimum order validation and the minimum order amount. Each target has its own revision guard and requires a second authorized administrator. Existing shipping price and threshold plans retain their format.
+* Reduce repeated attribute metadata work on tracked product saves. The native repository still selects the current set membership. See [capture coverage](docs/Capture.md).
+* Run the schema upgrade, refresh the Admin assets and restart scheduled workers. The new email queue and counters require the updated database schema. See [upgrade instructions](README.md#installation).
+
 ## 1.0.1 · 2026-12-29
 
 * Fixed **Check for Newer Changes** on native Admin edit forms. The client now sends GET explicitly to the read-only endpoint, overriding the Magento Admin AJAX default of POST. URL key checks and record permissions still apply.

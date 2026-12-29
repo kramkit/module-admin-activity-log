@@ -113,6 +113,15 @@ class ProductInventory
         }
     }
 
+    /** Only the locked, existing product may share the native attribute-set lookup. */
+    public function activeAttributeSet(): ?int
+    {
+        if ($this->sku === null || $this->sync || $this->pending || $this->owner?->getSku() !== $this->sku) {
+            return null;
+        }
+        return (int) $this->owner->getAttributeSetId() ?: null;
+    }
+
     public function lookupSku(): ?string
     {
         return $this->sync && !$this->pending && !$this->before ? $this->sku : null;

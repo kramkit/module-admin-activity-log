@@ -9,6 +9,8 @@
                 <alert_limit>10</alert_limit>
                 <finding_days>180</finding_days>
                 <forward_enabled>0</forward_enabled>
+                <email_enabled>0</email_enabled>
+                <email_recipient_ids></email_recipient_ids>
             </evidence>
             <network>
                 <enabled>0</enabled>

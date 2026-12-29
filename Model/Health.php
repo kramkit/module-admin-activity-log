@@ -15,6 +15,7 @@ class Health
         'detection' => ['kramkit_activity_detect', 300],
         'forwarding' => ['kramkit_activity_forward', 300],
         'verification' => ['kramkit_activity_verify', 900],
+        'email' => ['kramkit_activity_email', 300],
     ];
 
     public function __construct(
@@ -52,11 +53,23 @@ class Health
         ];
         $detection = $this->policy->detect();
         $forwarding = $this->policy->forward();
+        $email = $this->policy->emailEnabled();
         $lastSuccess = $db->fetchPairs($db->select()->from($this->resource->getTableName('cron_schedule'), [
             'job_code', 'finished_at' => 'MAX(finished_at)',
         ])->where('job_code IN (?)', array_column(self::CRON_JOBS, 0))
             ->where('status = ?', 'success')->group('job_code'));
         $now = time();
+        $emailRows = $db->fetchAll($select('email_notice', [
+            'status', 'total' => 'COUNT(*)', 'oldest' => 'MIN(created_at)',
+        ])->group('status'));
+        $emailCounts = [];
+        $oldestEmail = null;
+        foreach ($emailRows as $row) {
+            $emailCounts[$row['status']] = (int) $row['total'];
+            if ($row['status'] === 'pending') {
+                $oldestEmail = $row['oldest'];
+            }
+        }
         return [
             'last_event' => $db->fetchRow(
                 $select('event', ['event_id', 'occurred_at'])->order('event_id DESC')->limit(1)
@@ -64,11 +77,17 @@ class Health
             'diagnostics' => $db->fetchAll($select('health', ['metric', 'incidents', 'last_seen'])),
             'detection' => $detection,
             'forwarding' => $forwarding,
+            'finding_email' => [
+                'enabled' => $email,
+                'counts' => $emailCounts,
+                'oldest_pending_at' => $oldestEmail,
+                'oldest_pending_age_seconds' => $this->ageInSeconds($oldestEmail, $now),
+            ],
         ] + $this->queueMetrics($queues, $now) + [
             'workers' => $db->fetchAll($select('evidence_state', [
                 'worker', 'status', 'updated_at', 'delivered_sequence', 'verified_sequence',
             ])),
-            'worker_heartbeats' => $this->heartbeats($lastSuccess, $detection, $forwarding, $now),
+            'worker_heartbeats' => $this->heartbeats($lastSuccess, $detection, $forwarding, $email, $now),
             'deletion_enabled' => $this->retention->enabled(),
             'retention' => $apply ? $this->retention->prune() : $this->retention->preview(),
         ];
@@ -120,11 +139,15 @@ class Health
         return $metrics;
     }
 
-    private function heartbeats(array $lastSuccess, bool $detection, bool $forwarding, int $now): array
+    private function heartbeats(array $lastSuccess, bool $detection, bool $forwarding, bool $email, int $now): array
     {
         $heartbeats = [];
         foreach (self::CRON_JOBS as $name => [$jobCode, $limit]) {
-            $enabled = $name === 'detection' ? $detection : $forwarding;
+            $enabled = match ($name) {
+                'detection' => $detection,
+                'email' => $email,
+                default => $forwarding,
+            };
             $at = $lastSuccess[$jobCode] ?? null;
             $age = $this->ageInSeconds($at, $now);
             $heartbeats[$name] = [

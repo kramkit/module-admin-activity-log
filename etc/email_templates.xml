@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Email:etc/email_templates.xsd">
+    <template id="kramkit_activity_finding_email" label="Admin Activity Finding" file="activity_finding.html"
+              type="html" module="KramKit_AdminActivityLog" area="adminhtml"/>
+</config>

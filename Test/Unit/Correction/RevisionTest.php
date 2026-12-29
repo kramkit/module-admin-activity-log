@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace KramKit\AdminActivityLog\Test\Unit\Correction;
 
 use KramKit\AdminActivityLog\Model\Correction\Revision;
+use KramKit\AdminActivityLog\Model\Correction\Targets;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
@@ -41,7 +42,42 @@ class RevisionTest extends TestCase
         }
         self::assertSame($original, $this->metadata($threshold->forPath(Revision::PATH)));
         $this->expectException(LocalizedException::class);
-        $flat->forPath('carriers/freeshipping/active');
+        $flat->forPath('carriers/freeshipping/name');
+    }
+
+    public function testNewTargetsUsePathKeyedCountersAndIndependentTriggerNames(): void
+    {
+        $db = $this->createStub(AdapterInterface::class);
+        $select = $this->createStub(Select::class);
+        $select->method('from')->willReturnSelf();
+        $select->method('forUpdate')->willReturnSelf();
+        $pathBindings = [];
+        $select->method('where')->willReturnCallback(function (string $where, mixed $value) use ($select, &$pathBindings) {
+            if ($where === 'path = ?') {
+                $pathBindings[] = $value;
+            }
+            return $select;
+        });
+        $root = $this->service($db, $select);
+        $names = [];
+        foreach (array_diff(array_keys(Targets::all()), [Revision::PATH, Revision::THRESHOLD]) as $path) {
+            $revision = $root->forPath($path);
+            $revision->value('websites', 7, true);
+            foreach ($this->metadata($revision) as $row) {
+                self::assertStringStartsWith(
+                    'INSERT INTO `fixture_kramkit_admin_activity_setting_revision` (path, scope, scope_id, revision)',
+                    $row['ACTION_STATEMENT']
+                );
+                self::assertStringContainsString("SELECT '$path', ", $row['ACTION_STATEMENT']);
+                self::assertStringContainsString(".path = '$path'", $row['ACTION_STATEMENT']);
+                self::assertArrayNotHasKey($row['TRIGGER_NAME'], $names);
+                $names[$row['TRIGGER_NAME']] = true;
+            }
+        }
+        self::assertSame([
+            Targets::FLAT_RATE_ENABLED, Targets::FREE_SHIPPING_ENABLED,
+            Targets::GUEST_CHECKOUT, Targets::MINIMUM_ORDER_ENABLED, Targets::MINIMUM_ORDER_AMOUNT,
+        ], $pathBindings);
     }
 
     public function testMissingTriggerRejectsCurrentEpoch(): void
@@ -57,6 +93,20 @@ class RevisionTest extends TestCase
         $revision->requireEpoch();
     }
 
+    public function testLocksMissingDefaultCounterWithoutOverwritingAConcurrentRevision(): void
+    {
+        $db = $this->createMock(AdapterInterface::class);
+        $db->expects(self::exactly(2))->method('fetchOne')->willReturnOnConsecutiveCalls(false, '1');
+        $db->expects(self::once())->method('insertOnDuplicate')->with(
+            'fixture_kramkit_admin_activity_setting_revision',
+            ['scope' => 'default', 'scope_id' => 0, 'revision' => 0, 'path' => Targets::GUEST_CHECKOUT],
+            ['scope_id']
+        );
+        $revision = $this->service($db)->forPath(Targets::GUEST_CHECKOUT);
+
+        self::assertSame(1, $revision->value('default', 0, true));
+    }
+
     public function testAlteredTriggerMakesObservedEventsIneligible(): void
     {
         $db = $this->createMock(AdapterInterface::class);
@@ -69,12 +119,14 @@ class RevisionTest extends TestCase
         self::assertNull($revision->capture('websites/9'));
     }
 
-    private function service(AdapterInterface $db): Revision
+    private function service(AdapterInterface $db, ?Select $select = null): Revision
     {
-        $select = $this->createStub(Select::class);
-        $select->method('from')->willReturnSelf();
-        $select->method('where')->willReturnSelf();
-        $select->method('forUpdate')->willReturnSelf();
+        if ($select === null) {
+            $select = $this->createStub(Select::class);
+            $select->method('from')->willReturnSelf();
+            $select->method('where')->willReturnSelf();
+            $select->method('forUpdate')->willReturnSelf();
+        }
         $db->method('select')->willReturn($select);
         $db->method('quoteIdentifier')->willReturnCallback(static fn (string $id): string => "`$id`");
         $db->method('quoteInto')->willReturn('TRIGGER_NAME IN (\'fixture\')');

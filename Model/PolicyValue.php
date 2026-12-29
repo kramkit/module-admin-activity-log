@@ -14,6 +14,8 @@ class PolicyValue extends Value
         'kramkit_admin_activity/evidence/alert_limit',
         'kramkit_admin_activity/evidence/finding_days',
         'kramkit_admin_activity/evidence/forward_enabled',
+        'kramkit_admin_activity/evidence/email_enabled',
+        'kramkit_admin_activity/evidence/email_recipient_ids',
         'kramkit_admin_activity/network/enabled',
         'kramkit_admin_activity/network/days',
         'kramkit_admin_activity/retention/enabled',
@@ -39,7 +41,7 @@ class PolicyValue extends Value
         if (!in_array($path, self::FIELDS, true)) {
             return false;
         }
-        if (str_ends_with($path, '/recipient_ids')) {
+        if (str_ends_with($path, 'recipient_ids')) {
             if ($value === '') {
                 return true;
             }
