@@ -1,0 +1,13 @@
+<?php
+/** @var \Magento\Backend\Block\Template $block */
+/** @var \Magento\Framework\Escaper $escaper */
+?>
+<form method="post"
+      action="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/download')) ?>"
+      data-mage-init='{"KramKit_AdminActivityLog/js/export-journal":{}}'>
+    <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+    <input type="hidden" name="journal_query">
+    <button type="submit" class="action-secondary" disabled>
+        <span><?= $escaper->escapeHtml(__('Export Filtered CSV')) ?></span>
+    </button>
+</form>

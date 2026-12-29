@@ -90,6 +90,37 @@ class JournalTest extends TestCase
         self::assertStringNotContainsString('excluded-fixture', json_encode($events, JSON_THROW_ON_ERROR));
     }
 
+    public function testCheckoutSignalsCarryPhysicalScopeThroughRemovalAndRollback(): void
+    {
+        $om = ObjectManager::getInstance();
+        $store = $om->get(\Magento\Store\Model\StoreManagerInterface::class)->getDefaultStoreView();
+        $scope = 'stores/' . $store->getId();
+        $path = 'checkout/options/guest_checkout';
+        $om->get(Context::class)->run(function () use ($om, $store, $path): void {
+            $resource = $om->get(ResourceConnection::class);
+            // The enclosing test transaction restores any pre-existing fixture override.
+            $this->db->delete($resource->getTableName('core_config_data'), [
+                'scope = ?' => 'stores', 'scope_id = ?' => (int) $store->getId(), 'path = ?' => $path,
+            ]);
+            $setting = $om->create(Value::class);
+            $setting->setScope('stores')->setScopeId((int) $store->getId())->setPath($path);
+            $setting->setValue('0')->save();
+            $setting->setValue('0')->save();
+            $setting->setValue('1')->save();
+            $setting->delete();
+        }, 'queue', $this->correlation, null, 'integration:7');
+
+        $events = $this->events();
+        self::assertSame(['config.created', 'config.updated', 'config.deleted'], array_column($events, 'event_type'));
+        foreach ($events as $event) {
+            self::assertSame($path, $event['entity_id']);
+            self::assertSame($scope, $event['scope']);
+            self::assertSame('checkout_configuration', $event['pending_rule']);
+            self::assertSame($scope . ':' . $path, $event['pending_bucket']);
+            self::assertSame(1, (int) $event['detection_pending']);
+        }
+    }
+
     private function checkSourceProjection(int $id, string $sku): void
     {
         $om = ObjectManager::getInstance();

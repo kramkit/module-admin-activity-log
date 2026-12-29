@@ -19,26 +19,35 @@ class ProductBatch
 
     public function byId(array $ids, bool $lock): array
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id) => $id > 0)));
-        sort($ids, SORT_NUMERIC);
-        $products = [];
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $products += $this->read($chunk, 'entity_id', $lock);
+        $unique = [];
+        foreach ($ids as $value) {
+            $id = (int) $value;
+            if ($id > 0) {
+                $unique[$id] = $id;
+            }
         }
-        return $products;
+        sort($unique, SORT_NUMERIC);
+        return $this->batches($unique, 'entity_id', $lock);
     }
 
     public function bySku(array $skus): array
     {
         $skus = array_values(array_unique(array_filter($skus, static fn ($sku) => is_string($sku) && $sku !== '')));
+        return $this->batches($skus, 'sku', false);
+    }
+
+    private function batches(array $keys, string $keyField, bool $lock): array
+    {
         $products = [];
-        foreach (array_chunk($skus, 500) as $chunk) {
-            $products += $this->read($chunk, 'sku', false);
+        // Resolve metadata once per snapshot. The next snapshot can observe a different backend.
+        $attributes = null;
+        foreach (array_chunk($keys, 500) as $chunk) {
+            $products += $this->read($chunk, $keyField, $lock, $attributes);
         }
         return $products;
     }
 
-    private function read(array $keys, string $keyField, bool $lock): array
+    private function read(array $keys, string $keyField, bool $lock, ?array &$attributes): array
     {
         $db = $this->resource->getConnection();
         $query = $db->select()->from(
@@ -53,6 +62,27 @@ class ProductBatch
             return [];
         }
 
+        $attributes ??= $this->attributes();
+        $ids = array_keys($products);
+        foreach ($attributes as $backend => $fields) {
+            if ($fields === []) {
+                continue;
+            }
+            $query = $db->select()->from(
+                $this->resource->getTableName('catalog_product_entity_' . $backend),
+                ['entity_id', 'store_id', 'attribute_id', 'value']
+            )->where('entity_id IN (?)', $ids)->where('attribute_id IN (?)', array_keys($fields))
+                ->order(['entity_id', 'attribute_id', 'store_id'])->forUpdate($lock);
+            foreach ($db->fetchAll($query, [], \PDO::FETCH_NUM) as [$id, $store, $attribute, $value]) {
+                $scope = (int) $store === 0 ? 'default/0' : 'stores/' . (int) $store;
+                $products[(int) $id][$scope][$fields[(int) $attribute]] = $value === null ? null : (string) $value;
+            }
+        }
+        return $products;
+    }
+
+    private function attributes(): array
+    {
         $attributes = ['decimal' => [], 'int' => []];
         foreach (self::FIELDS as $field) {
             if ($field === 'sku') {
@@ -64,21 +94,6 @@ class ProductBatch
                 $attributes[$backend][(int) $attribute->getId()] = $field;
             }
         }
-        foreach ($attributes as $backend => $fields) {
-            if ($fields === []) {
-                continue;
-            }
-            $query = $db->select()->from(
-                $this->resource->getTableName('catalog_product_entity_' . $backend),
-                ['entity_id', 'store_id', 'attribute_id', 'value']
-            )->where('entity_id IN (?)', array_keys($products))->where('attribute_id IN (?)', array_keys($fields))
-                ->order(['entity_id', 'attribute_id', 'store_id'])->forUpdate($lock);
-            foreach ($db->fetchAll($query) as $row) {
-                $scope = (int) $row['store_id'] === 0 ? 'default/0' : 'stores/' . (int) $row['store_id'];
-                $products[(int) $row['entity_id']][$scope][$fields[(int) $row['attribute_id']]] =
-                    $row['value'] === null ? null : (string) $row['value'];
-            }
-        }
-        return $products;
+        return $attributes;
     }
 }

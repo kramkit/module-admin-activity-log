@@ -1,5 +1,13 @@
 # Change history
 
+## 1.2.0 · 2026-12-29
+
+* Investigate [checkout configuration changes](docs/Evidence.md#detection-rules) with the exact storage scope, supporting event and suggested storefront checks. The rule covers guest checkout, shipping availability and charges, minimum orders and three payment method switches. Optional inbox and email notifications use existing recipient policies.
+* Use [Export Filtered CSV](docs/Investigation.md#export-a-filtered-journal) to download up to 1,000 matching journal entries. The export requires a separate permission and a recorded receipt. An export finding can be reviewed independently of the CSV.
+* Batch single-event findings and queue notifications against the actual finding IDs. Replaying a processed signal does not queue duplicate alerts.
+* Reduce transient allocations for product snapshots and unchanged records. Resolve attribute metadata once per bulk snapshot. Keep the original storage values, transaction and inventory writes.
+* See [upgrade instructions](README.md#installation) before updating Admin assets, role permissions and workers.
+
 ## 1.1.0 · 2026-12-29
 
 * Opt in to email alerts for new findings. The worker checks current Admin access, limits messages per recipient and exposes uncertain handoffs for manual review. See [email delivery](docs/Evidence.md).

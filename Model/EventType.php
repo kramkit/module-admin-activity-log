@@ -17,6 +17,8 @@ class EventType implements OptionSourceInterface
             'product.created' => __('Product created'),
             'product.updated' => __('Product updated'),
             'product.deleted' => __('Product deleted'),
+            'evidence.journal_export' => __('Filtered activity journal exported'),
+            'evidence.case_export' => __('Activity case exported'),
             'config.corrected' => __('Configuration correction applied'),
             'correction.rejected' => __('Configuration correction rejected'),
             'config.created' => __('Configuration value added'),

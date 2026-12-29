@@ -142,6 +142,79 @@ class DetectorTest extends TestCase
         $this->assertTrue($this->detector($db)->execute());
     }
 
+    public function testSingleEventFindingsMatchActualIdsAndSkipPreviouslyPersistedRules(): void
+    {
+        $batch = [
+            ['event_id' => 7, 'rule_code' => Rules::CHECKOUT, 'bucket' => 'default/0', 'occurred_at' => self::AT],
+            ['event_id' => 7, 'rule_code' => Rules::SECURITY, 'bucket' => 'installation', 'occurred_at' => self::AT],
+            ['event_id' => 12, 'rule_code' => Rules::EXPORT, 'bucket' => 'installation', 'occurred_at' => self::AT],
+        ];
+        $db = $this->database();
+        $db->expects(self::exactly(4))->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [],
+            $batch,
+            [['submitted_groups' => '1', 'trigger_event_id' => '7', 'finding_id' => '66']],
+            [
+                ['submitted_groups' => '1', 'trigger_event_id' => '12', 'finding_id' => '500'],
+                ['submitted_groups' => '0', 'trigger_event_id' => '7', 'finding_id' => '101'],
+            ]
+        );
+        $db->expects(self::never())->method('fetchRow');
+        $db->expects(self::never())->method('lastInsertId');
+        $db->expects(self::never())->method('fetchPairs');
+        $db->method('quoteInto')->willReturnArgument(0);
+        $db->expects(self::exactly(2))->method('insertMultiple')->willReturnCallback(
+            static function (string $table, array $rows): int {
+                if ($table === self::FINDINGS) {
+                    self::assertSame([Rules::CHECKOUT, Rules::EXPORT], array_column($rows, 'rule_code'));
+                    self::assertSame([self::AT, self::AT], array_column($rows, 'window_start'));
+                } else {
+                    self::assertSame(self::LINKS, $table);
+                    self::assertSame([
+                        ['finding_id' => '101', 'event_id' => 7],
+                        ['finding_id' => '500', 'event_id' => 12],
+                    ], $rows);
+                }
+                return count($rows);
+            }
+        );
+
+        self::assertFalse($this->detector($db)->execute());
+    }
+
+    public function testOneRuleUsesDirectIndexedLookupsForExistingAndInsertedFindings(): void
+    {
+        $batch = [];
+        foreach ([10, 20, 30] as $eventId) {
+            $batch[] = [
+                'event_id' => $eventId, 'rule_code' => Rules::SECURITY, 'bucket' => 'installation', 'occurred_at' => self::AT,
+            ];
+        }
+        $db = $this->database();
+        $db->expects(self::exactly(2))->method('fetchAll')->willReturnOnConsecutiveCalls([], $batch);
+        $db->expects(self::never())->method('quoteInto');
+        $db->expects(self::exactly(2))->method('fetchPairs')->willReturnOnConsecutiveCalls(
+            [20 => '101'],
+            [30 => '901', 10 => '401']
+        );
+        $db->expects(self::exactly(2))->method('insertMultiple')->willReturnCallback(
+            static function (string $table, array $rows): int {
+                if ($table === self::FINDINGS) {
+                    self::assertSame([10, 30], array_column($rows, 'trigger_event_id'));
+                } else {
+                    self::assertSame(self::LINKS, $table);
+                    self::assertSame([
+                        ['finding_id' => '401', 'event_id' => 10],
+                        ['finding_id' => '901', 'event_id' => 30],
+                    ], $rows);
+                }
+                return count($rows);
+            }
+        );
+
+        self::assertFalse($this->detector($db)->execute());
+    }
+
     public function testCleanupProtectsEvidenceForBothSourcesDuringBacklog(): void
     {
         $db = $this->database();

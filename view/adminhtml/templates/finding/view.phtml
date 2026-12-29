@@ -4,6 +4,7 @@
 $case = $block->getData('case');
 $id = (int) $case['finding_id'];
 $personal = (bool) $block->getData('personal');
+$checkout = $block->checkoutReview($case);
 ?>
 <p>
     <a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/finding/index')) ?>">
@@ -24,6 +25,17 @@ $personal = (bool) $block->getData('personal');
             : __('Resolved at %1 UTC', $case['resolved_at'])) ?>
     </dd>
 </dl>
+<?php if ($checkout !== null): ?>
+    <h2><?= $escaper->escapeHtml(__('Checkout Review')) ?></h2>
+    <dl>
+        <dt><?= $escaper->escapeHtml(__('Storage Scope')) ?></dt>
+        <dd><?= $escaper->escapeHtml($checkout['scope']) ?></dd>
+        <dt><?= $escaper->escapeHtml(__('Check Inheritance')) ?></dt>
+        <dd><?= $escaper->escapeHtml($checkout['inheritance']) ?></dd>
+        <dt><?= $escaper->escapeHtml(__('Verify Checkout')) ?></dt>
+        <dd><?= $escaper->escapeHtml($checkout['storefront']) ?></dd>
+    </dl>
+<?php endif; ?>
 <h2><?= $escaper->escapeHtml(__('Supporting Events')) ?></h2>
 <div class="kramkit-activity-scroll" tabindex="0" role="region"
      aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">

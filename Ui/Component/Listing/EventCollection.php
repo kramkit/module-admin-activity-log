@@ -38,8 +38,13 @@ class EventCollection extends SearchResult
 
     private function fields(): array
     {
-        return $this->access->isAllowed('KramKit_AdminActivityLog::personal')
-            ? [...self::FIELDS, 'actor_name', 'initiator'] : self::FIELDS;
+        return self::fieldsFor($this->access->isAllowed('KramKit_AdminActivityLog::personal'));
+    }
+
+    /** @return string[] */
+    public static function fieldsFor(bool $includePersonal): array
+    {
+        return $includePersonal ? [...self::FIELDS, 'actor_name', 'initiator'] : self::FIELDS;
     }
 
     protected function _initSelect()

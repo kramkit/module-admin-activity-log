@@ -14,6 +14,14 @@ Applying or clearing filters starts again around the original event ID. The sour
 
 The **View Admin Activity Log** permission grants access to the timeline and captured numeric Admin IDs. **View Personal Activity Details** enables captured usernames, initiator references and additional record identifiers. The unfiltered timeline shows field names. Select an exact field to compare its **Before** and **After** values in each matching row. A missing row, a stored NULL, an empty string and the value zero have distinct displays. Opening the event shows its other captured changes. Only retained events contribute to the timeline. Adjacent entries can have gaps due to filters, expiry or writes outside the capture coverage.
 
+## Export a filtered journal
+
+On the **Admin Activity Log** listing, apply at least one grid filter, review the matching rows, and select **Export Filtered CSV**. The download uses the same filters and sort order across all pages and includes up to 1,000 matching entries. The exact SKU filter also matches a recorded previous SKU. For more than 1,000 matches, narrow the date window, SKU or other filters and try again. An empty result displays a message.
+
+The action requires **View Admin Activity Log** and **Export Filtered Activity Journal**. **View Personal Activity Details** additionally grants the captured username and initiator columns. The UTF-8 CSV includes the permitted journal metadata, even for columns hidden by the current grid view. It excludes field values, stored network addresses and session references. Cells that resemble spreadsheet formulas are prefixed with an apostrophe.
+
+The journal records a successful export as `evidence.journal_export` before issuing the download. Its detail shows the number of rows, the names of the applied filters and whether the file includes personal columns. Filter values and exported rows are excluded from the audit detail. When the audit write fails, the file is withheld.
+
 ## Check for intervening edits
 
 In 1.0.0 the Admin AJAX default could cause **Activity is unavailable** even when the journal contained a newer entry. Upgrade to 1.0.1 and refresh the Admin assets. In two separate authorized sessions, open a product in one editor, change its special price in the other, then run the check in the first editor. Verify the linked event appears without discarding any unsaved input. If an error persists, review session validity, permissions and deployed assets before saving.
@@ -34,6 +42,8 @@ This is a review aid. An open editor who has not saved, an untracked field, a re
 6. Use an anchor that changed only **special_price** and select the **price** field. Verify that matching rows around the source appear and the source stays available through **Back to Event**. Combine the field filter with the actor, channel and UTC time filters. Check rows just inside and outside each boundary.
 7. Page through matching results and switch between request and record history. Confirm that the filter controls retain their values and the view stays scoped. Clear the filters and verify that the anchor returns to the table. Try a reversed UTC range and check for a validation message.
 8. Open a recorded change for a record with both **price** and **special_price** history. Follow each field link and confirm that the exact field filter and original record and scope are preserved. Verify that an event without a record scope has no field history links.
+9. Filter the journal to a SKU with matching events across several pages, including an event that records a previous SKU. Export the list and compare event IDs and sort order. Check the resulting **evidence.journal_export** entry for the row count and filter names.
+10. Test a role with view access alone, then add the journal export permission. Verify the first role has no export button and direct requests are denied. Verify the role with both permissions can download, while the username and initiator columns require the additional personal permission. Try an empty result, a filter with more than 1,000 matches, a GET request and a POST with an invalid form key. Verify each request returns without an attachment.
 
 The default page uses an event-ID range on each side of the source. Each later page uses a matching range plus a one-row probe for the opposite page control. The same filter predicates apply to the ranges and probes, scoped by the stored request or record and scope. The application fetches up to 25 display rows and at most two lookahead rows per page after the source lookup. Links carry the source event ID, mode, filter values and optional event-ID cursor.
 
