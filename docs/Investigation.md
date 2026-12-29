@@ -16,6 +16,8 @@ The **View Admin Activity Log** permission grants access to the timeline and cap
 
 ## Check for intervening edits
 
+In 1.0.0 the Admin AJAX default could cause **Activity is unavailable** even when the journal contained a newer entry. Upgrade to 1.0.1 and refresh the Admin assets. In two separate authorized sessions, open a product in one editor, change its special price in the other, then run the check in the first editor. Verify the linked event appears without discarding any unsaved input. If an error persists, review session validity, permissions and deployed assets before saving.
+
 On a supported native Magento record page, choose **Check for Newer Changes**. The check uses the highest retained event ID seen when that record's history was rendered, or zero if the history was empty. The result lists at most the five newest entries with larger IDs across all scopes. It keeps the original reference when you repeat the check. Each link opens in a new tab so the current form stays open. The button makes one request per click. It does not poll a dormant session.
 
 The Admin needs both journal access and native record permission. The response includes time, event ID, type, scope and changed field names. It omits usernames, initiators, network data and field values. The supported pages cover products, categories, Admin users and roles, integrations, CMS pages and blocks, orders, credit memos and sales rules.

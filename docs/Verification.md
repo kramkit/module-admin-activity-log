@@ -1,6 +1,6 @@
 # Verification and release limits
 
-Local qualification · 1.0.0 · 29 December 2026
+Local qualification · 1.0.1 · 29 December 2026
 
 Run destructive checks only on a disposable Magento installation with synthetic records and disabled outbound mail. Preserve an untouched backup before testing the optional database guard. Release qualification used isolated installations. No merchant pilot or independent usability trial was conducted.
 
@@ -19,6 +19,12 @@ KRAMKIT_ACTIVITY_INTEGRATION=1 vendor/bin/phpunit -c dev/tests/integration/phpun
 ```
 
 The Magento test runner must bootstrap the module on the isolated database. Some distributions ship a sample runner configuration that must first be copied and configured. For a custom integration bootstrap, pass its path with `--bootstrap` and select `--no-configuration`. Never opt into these tests on a live shop.
+
+## 1.0.1 editor verification
+
+Run `node --test Test/Js/check-updates.test.js` from the module root with Node.js 20 or later. The client test supplies the Admin POST default and checks the read-only request, repeat check, rendering and failure recovery. Node.js is only needed for this development test.
+
+After deploying static content, perform the [two-session editor check](Investigation.md#check-for-intervening-edits). Confirm that the URL still passes native validation and that repeated checks retain the original reference. The patch changes the Admin request method only. The price-save results below refer to the unchanged PHP implementation in 1.0.0.
 
 ## 1.0.0 checks
 

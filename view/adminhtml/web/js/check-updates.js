@@ -17,6 +17,7 @@ define(['jquery', 'mage/translate'], function ($, $t) {
             status.text($t('Checking activity…'));
             $.ajax({
                 url: button.attr('data-url'),
+                type: 'GET',
                 dataType: 'json',
                 cache: false,
                 timeout: 15000

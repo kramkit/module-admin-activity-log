@@ -1,6 +1,6 @@
 # KramKit Admin Activity Log
 
-Version 1.0.0 · Magento Open Source
+Version 1.0.1 · Magento Open Source
 
 Investigate a price, configuration or permission change in **System → Tools → Admin Activity Log**. Open **View** to compare what was stored before the change, what the operator wrote and what is stored now. Choose **History for Regular price** beside a price change to compare the before and after values across changes to that record and scope. Filter history by exact field, Admin ID, channel and UTC time range, see related actions and check which account or process initiated a supported operation.
 
@@ -34,6 +34,8 @@ bin/magento setup:static-content:deploy -f --area adminhtml en_US
 bin/magento cache:clean
 bin/magento kramkit:activity:health --self-test
 ```
+
+For upgrades from **1.0.0**, update the package with `composer update kramkit/module-admin-activity-log` within the allowed 1.0 range. Refresh the Admin static content and version on every node using a clean build. Verify the deployed `KramKit_AdminActivityLog/js/check-updates.js` includes the explicit GET request. If your deployment retains old files, rebuild that module’s Admin assets in the new release directory. Preserve any local edits before reloading a form. Follow the [two-session check](docs/Investigation.md#check-for-intervening-edits). No schema migration is required for this fix.
 
 For an upgrade from RC4 or earlier, pause writers and scheduled workers and allow for an index build on the notice table during `setup:upgrade`. The new index supports unread notices for each recipient. Recompile and refresh caches. On a disposable copy check [queue ages and worker health](docs/Operations.md) with `bin/magento kramkit:activity:health --max-pending-age=300` after the enabled jobs have run successfully. A new installation can report missing cron history before the first run. Choose an age limit that fits the installation.
 
