@@ -105,6 +105,7 @@ $history = $block->getData('history');
         </div>
     <?php endif; ?>
 </section>
+<?= /* @noEscape */ $block->getChildHtml('checkout_impact') ?>
 <?php if (Timeline::hasRecord($event)): ?>
     <section class="admin__page-section">
         <div class="admin__page-section-title">

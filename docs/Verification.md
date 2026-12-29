@@ -1,6 +1,6 @@
 # Verification and release limits
 
-Local qualification · 1.2.0 · 29 December 2026
+Local qualification · 1.3.0 · 30 December 2026
 
 Run destructive checks only on a disposable Magento installation with synthetic records and disabled outbound mail. Preserve an untouched backup before testing the optional database guard. Release qualification used isolated installations. No merchant pilot or independent usability trial was conducted.
 
@@ -19,6 +19,29 @@ KRAMKIT_ACTIVITY_INTEGRATION=1 vendor/bin/phpunit -c dev/tests/integration/phpun
 ```
 
 The Magento test runner must bootstrap the module on the isolated database. Some distributions ship a sample runner configuration that must first be copied and configured. For a custom integration bootstrap, pass its path with `--bootstrap` and select `--no-configuration`. Never opt into these tests on a live shop.
+
+## 1.3.0 verification
+
+On both supported versions, verify that a stored 1.2.0 price event survives upgrade byte for byte. Run the [Checkout Impact checks](CheckoutImpact.md#acceptance-checks), including a removed override, a stale historical view, pagination, an unrelated website and explicit zero. Exercise preloaded, persisted and newly removed product links in the same transaction. Delete a product with three local prices on a disposable copy and roll back. Check the saved actor and each price, then confirm that no deletion events remain.
+
+Both prefixed fixtures passed 200 PHP tests each, four JavaScript tests each, dependency injection compilation, Admin static deployment, 38 XML validations and the journal self-test. A 1,000-product price update produced six journal inserts including its parent operations. In a separate same-record test on each platform, four overlapping writers committed 80 changes and rolled back 20. Exactly 80 transitions remained. A four-scope deletion wrote four events in two inserts and the outer rollback removed them.
+
+### Price saves over local TCP
+
+The local production-mode test used Magento Open Source, PHP 8.4.18 with CLI OPcache and no JIT, and one MySQL 8.4.8 server. Both sides connected over IPv4 loopback TCP. The InnoDB buffer pool was 128 MiB. Isolation was REPEATABLE READ with log flushing at commit. Each pair started with matching data and counters across ten product and inventory tables, including 600 existing products. Detection was on. Email and external forwarding were off. Indexers ran on schedule.
+
+The workload alternated the global EUR price of newly stocked simple products without product links. Timings cover the native save through commit and exclude the preceding force reload. Each profile ran three groups of three 500-pair series. Each group started at a one-minute host load of at most 9 on eight cores. The parallel profile used two writers on different products per installation at the same time. Checks covered the persisted price, stock, write counts, actor and recorded history.
+
+| Version | Writers per side | Control p95, ms | Module p95, ms | Pooled change | Highest 500-pair change |
+|---|---:|---:|---:|---:|---:|
+| 2.4.8-p5 | 1 | 11.418 | 10.466 | -8.34% | -7.16% |
+| 2.4.8-p5 | 2 | 21.151 | 19.279 | -8.85% | -4.18% |
+| 2.4.9 | 1 | 14.650 | 13.730 | -6.28% | +1.26% |
+| 2.4.9 | 2 | 24.031 | 22.302 | -7.19% | -2.93% |
+
+All 36 completed series, 12 groups of 1,500 pairs and four pools of 4,500 pairs were below +5%. The comparison uses the ratio of nearest-rank p95 times minus one. The highest series was +1.2621% and its margin to the threshold was 0.451 ms. All 18,000 pairs used three fewer SQL profiler entries on the instrumented side.
+
+One additional 2.4.9 parallel group stopped on MySQL 1213 on the instrumented side. Two concurrent native inserts of NULL date values for different products contended on the datetime index. A fresh group of 1,500 pairs replaced the interrupted group. No individual timed save was retried. This remains a concurrency risk. Monitor lock waits on the store’s actual schema. Existing links, third-party collection changes, remote database latency, HTTP traffic and background delivery need their own measurements. These local results do not predict a merchant’s p95 or establish a comparative market ranking.
 
 ## 1.2.0 verification
 

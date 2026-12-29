@@ -1,6 +1,6 @@
 # KramKit Admin Activity Log
 
-Version 1.2.0 · Magento Open Source
+Version 1.3.0 · Magento Open Source
 
 Investigate a price, configuration or permission change in **System → Tools → Admin Activity Log**. Open **View** to compare what was stored before the change, what the operator wrote and what is stored now. Choose **History for Regular price** beside a price change to compare the before and after values across changes to that record and scope. Filter history by exact field, Admin ID, channel and UTC time range, see related actions and check which account or process initiated a supported operation.
 
@@ -12,6 +12,7 @@ Investigate a price, configuration or permission change in **System → Tools �
 | Check capture health, privacy and retention | [Operations](docs/Operations.md) |
 | Export the matching journal rows for a support request | [Filtered CSV](docs/Investigation.md#export-a-filtered-journal) |
 | Check what changed when guest checkout, shipping or payment settings change | [Checkout findings](docs/Evidence.md#detection-rules) |
+| See which store views inherit a checkout setting and compare Magento’s current value | [Checkout Impact](docs/CheckoutImpact.md) |
 | Receive a finding by email, investigate it or export selected evidence | [Findings and evidence](docs/Evidence.md) |
 | End another active session or request a reviewed shipping, checkout or order minimum correction | [Corrections and sessions](docs/Corrections.md) |
 
@@ -22,7 +23,7 @@ Use an isolated copy first. Target Magento Open Source 2.4.8-p5 or 2.4.9 with th
 Back up the application and database. Install from [Packagist](https://packagist.org/packages/kramkit/module-admin-activity-log) in the Magento root.
 
 ```sh
-composer require kramkit/module-admin-activity-log:^1.2
+composer require kramkit/module-admin-activity-log:^1.3
 ```
 
 For a manual installation, place a single copy at `app/code/KramKit/AdminActivityLog` and verify the dependencies in the manifest. Keep only one installation method active. Run these commands from the Magento root during deployment.
@@ -36,6 +37,8 @@ bin/magento setup:static-content:deploy -f --area adminhtml en_US
 bin/magento cache:clean
 bin/magento kramkit:activity:health --self-test
 ```
+
+For upgrades from **1.2.x**, run the deployment commands above, refresh the Admin assets and restart long-running workers. There is no new database table or new permission in 1.3.0. Open an existing checkout event as a journal reviewer to verify [Checkout Impact](docs/CheckoutImpact.md). It uses today's store structure and does not rescan history or change settings.
 
 For upgrades from **1.1.x**, refresh the Admin static assets, including `js/export-journal.js`, rebuild dependency injection and restart workers. Run the normal upgrade commands to refresh permissions. There is no new database table in 1.2.0. Grant **Export Filtered Activity Journal** only to reviewers who need downloads. Review existing inbox and email recipients before rollout. With detection enabled, new checkout setting changes and journal downloads can generate notifications. Existing history is not rescanned.
 

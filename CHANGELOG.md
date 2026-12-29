@@ -1,5 +1,12 @@
 # Change history
 
+## 1.3.0 · 2026-12-30
+
+* Open [Checkout Impact](docs/CheckoutImpact.md) from the supporting event for a checkout finding. Follow the current store hierarchy, distinguish an explicit override from inheritance and compare the stored value with Magento’s scoped configuration. Browse 25 store views at a time and follow a setting-specific storefront check.
+* Compare the current row with the original event even after a later edit or a return to inheritance. Disabled views, unavailable scopes and unsupported values are labeled separately.
+* Batch compatible changes to multiple store views during an individual product save. Retain one event per changed scope and the actor captured before the save.
+* Check for empty product links with one read during eligible Admin saves. Existing links, cached link data and unsupported collection customizations keep the standard Magento path.
+
 ## 1.2.0 · 2026-12-29
 
 * Investigate [checkout configuration changes](docs/Evidence.md#detection-rules) with the exact storage scope, supporting event and suggested storefront checks. The rule covers guest checkout, shipping availability and charges, minimum orders and three payment method switches. Optional inbox and email notifications use existing recipient policies.
