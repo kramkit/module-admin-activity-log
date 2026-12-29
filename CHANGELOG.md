@@ -1,5 +1,10 @@
 # Change history
 
+## 1.0.1 · 2026-12-29
+
+* Fixed **Check for Newer Changes** on native Admin edit forms. The client now sends GET explicitly to the read-only endpoint, overriding the Magento Admin AJAX default of POST. URL key checks and record permissions still apply.
+* Refresh the deployed Admin JavaScript and static asset version on every node. Reload open editors after preserving any unsaved work. There is no schema change.
+
 ## 1.0.0 · 2026-12-29
 
 * Compare the selected field’s before and after values across request or record history. Missing rows, stored NULLs, empty strings and zero remain distinct.
