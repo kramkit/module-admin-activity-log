@@ -8,8 +8,8 @@ use Magento\Framework\Exception\LocalizedException;
 
 class Revision
 {
-    public const PATH = 'carriers/flatrate/price';
-    public const THRESHOLD = 'carriers/freeshipping/free_shipping_subtotal';
+    public const PATH = Targets::FLAT_RATE;
+    public const THRESHOLD = Targets::FREE_SHIPPING;
     private string $path = self::PATH;
 
     public function __construct(private readonly ResourceConnection $resource)
@@ -18,7 +18,7 @@ class Revision
 
     public static function supports(?string $path): bool
     {
-        return $path === self::PATH || $path === self::THRESHOLD;
+        return Targets::permission($path) !== null;
     }
 
     /** Each allowed path has independent counters and trigger definitions. */
@@ -68,10 +68,18 @@ class Revision
     public function value(string $scope, int $id, bool $lock = false): int
     {
         $db = $this->resource->getConnection();
-        $row = $db->fetchOne(
-            $db->select()->from($this->table(), 'revision')
-                ->where('scope = ?', $scope)->where('scope_id = ?', $id)->forUpdate($lock)
-        );
+        $select = $db->select()->from($this->table(), 'revision')
+            ->where('scope = ?', $scope)->where('scope_id = ?', $id);
+        if ($this->usesSharedTable()) {
+            $select->where('path = ?', $this->path);
+        }
+        $select->forUpdate($lock);
+        $row = $db->fetchOne($select);
+        if ($row === false && $lock && $scope === 'default') {
+            // Lock the default counter even before its first write when gap locks are unavailable.
+            $db->insertOnDuplicate($this->table(), $this->revisionRow($scope, $id, 0), ['scope_id']);
+            $row = $db->fetchOne($select);
+        }
 
         return $row === false ? 0 : (int) $row;
     }
@@ -79,7 +87,7 @@ class Revision
     public function synchronized(callable $operation): mixed
     {
         $db = $this->resource->getConnection();
-        // Serialize guard installation and plan changes across both paths, including RC2 plans.
+        // Preserve the shared lock used by existing installations and plans.
         $lock = $this->forPath(self::PATH)->namePrefix() . '_lck';
         if ((int) $db->fetchOne('SELECT GET_LOCK(?, 5)', [$lock]) !== 1) {
             throw new LocalizedException(__('The correction guard is busy. Try again soon.'));
@@ -149,22 +157,39 @@ class Revision
     {
         $this->resource->getConnection()->insertOnDuplicate(
             $this->table(),
-            ['scope' => $name, 'scope_id' => 0, 'revision' => $revision],
+            $this->revisionRow($name, 0, $revision),
             ['revision']
         );
     }
 
+    private function revisionRow(string $scope, int $id, int $revision): array
+    {
+        $row = ['scope' => $scope, 'scope_id' => $id, 'revision' => $revision];
+        if ($this->usesSharedTable()) {
+            $row['path'] = $this->path;
+        }
+        return $row;
+    }
+
     private function table(): string
     {
-        return $this->resource->getTableName($this->path === self::THRESHOLD
-            ? 'kramkit_admin_activity_threshold_revision' : 'kramkit_admin_activity_config_revision');
+        return $this->resource->getTableName(match ($this->path) {
+            self::PATH => 'kramkit_admin_activity_config_revision',
+            self::THRESHOLD => 'kramkit_admin_activity_threshold_revision',
+            default => 'kramkit_admin_activity_setting_revision',
+        });
+    }
+
+    private function usesSharedTable(): bool
+    {
+        return $this->path !== self::PATH && $this->path !== self::THRESHOLD;
     }
 
     private function namePrefix(): string
     {
         $target = $this->resource->getTableName('core_config_data');
-        if ($this->path === self::THRESHOLD) {
-            $target .= '_' . self::THRESHOLD;
+        if ($this->path !== self::PATH) {
+            $target .= '_' . $this->path;
         }
         return 'kk_activity_' . substr(hash('sha256', $target), 0, 20);
     }
@@ -173,12 +198,20 @@ class Revision
     {
         $table = $this->resource->getConnection()->quoteIdentifier($this->table());
         $path = $this->path;
-        $changedScope = static function (string $row) use ($path): string {
-            return "SELECT $row.scope, $row.scope_id, 1 FROM DUAL"
-                . " WHERE $row.path = '$path' AND $row.scope IN ('default','websites','stores')";
+        $columns = 'scope, scope_id, revision';
+        $pathColumn = '';
+        $binary = '';
+        if ($this->usesSharedTable()) {
+            $columns = 'path, ' . $columns;
+            $pathColumn = "'$path', ";
+            $binary = 'BINARY ';
+        }
+        $changedScope = static function (string $row) use ($path, $pathColumn, $binary): string {
+            return "SELECT $pathColumn$row.scope, $row.scope_id, 1 FROM DUAL"
+                . " WHERE $binary$row.path = '$path' AND $row.scope IN ('default','websites','stores')";
         };
         $prefix = $this->namePrefix();
-        $insert = "INSERT INTO $table (scope, scope_id, revision) ";
+        $insert = "INSERT INTO $table ($columns) ";
         $increment = ' ON DUPLICATE KEY UPDATE revision = revision + 1';
 
         return [

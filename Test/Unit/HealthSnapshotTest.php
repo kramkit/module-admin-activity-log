@@ -62,7 +62,7 @@ class HealthSnapshotTest extends TestCase
                 self::assertStringContainsString('MAX(finished_at)', $sql);
                 self::assertStringContainsString("status = 'success'", $sql);
                 self::assertStringContainsString(
-                    "'kramkit_activity_detect', 'kramkit_activity_forward', 'kramkit_activity_verify'",
+                    "'kramkit_activity_detect', 'kramkit_activity_forward', 'kramkit_activity_verify', 'kramkit_activity_email'",
                     $sql
                 );
                 return [
@@ -71,6 +71,12 @@ class HealthSnapshotTest extends TestCase
                     'kramkit_activity_verify' => gmdate('Y-m-d H:i:s', $now + 600),
                 ];
             }
+        );
+        $db->method('fetchAll')->willReturnCallback(static fn (Select $query): array =>
+            str_contains($query->assemble(), 'email_notice') ? [
+                ['status' => 'pending', 'total' => '3', 'oldest' => $detectionAt],
+                ['status' => 'uncertain', 'total' => '1', 'oldest' => $detectionAt],
+            ] : []
         );
 
         $report = $this->health($db, true, true)->snapshot();
@@ -85,6 +91,9 @@ class HealthSnapshotTest extends TestCase
         self::assertSame('stalled', $report['worker_heartbeats']['forwarding']['status']);
         self::assertSame('invalid', $report['worker_heartbeats']['verification']['status']);
         self::assertNull($report['worker_heartbeats']['verification']['age_seconds']);
+        self::assertSame('disabled', $report['worker_heartbeats']['email']['status']);
+        self::assertSame(['pending' => 3, 'uncertain' => 1], $report['finding_email']['counts']);
+        self::assertContains($report['finding_email']['oldest_pending_age_seconds'], range(45, 45 + $elapsed));
     }
 
     public function testUnavailableQueueTimesAndMissingCronAreVisibleWithTheCorrectPolicy(): void
@@ -100,6 +109,7 @@ class HealthSnapshotTest extends TestCase
             false
         );
         $db->expects(self::once())->method('fetchPairs')->willReturn([]);
+        $db->method('fetchAll')->willReturn([]);
 
         $report = $this->health($db, true, false)->snapshot();
         self::assertSame(2, $report['pending_delivery']);
@@ -121,6 +131,12 @@ class HealthSnapshotTest extends TestCase
             'last_event' => false,
             'detection' => false,
             'forwarding' => false,
+            'finding_email' => [
+                'enabled' => true,
+                'counts' => ['handed_off' => 12, 'uncertain' => 1],
+                'oldest_pending_at' => null,
+                'oldest_pending_age_seconds' => null,
+            ],
             'pending_delivery' => 3,
             'oldest_pending_delivery_at' => '2025-01-01 08:00:00',
             'oldest_pending_delivery_age_seconds' => 65,
@@ -152,6 +168,8 @@ class HealthSnapshotTest extends TestCase
         self::assertStringContainsString('Receipt Verification', $html);
         self::assertStringContainsString('2025-01-01 08:01:00', $html);
         self::assertStringContainsString('Disabled by policy', $html);
+        self::assertStringContainsString('Finding Email', $html);
+        self::assertStringContainsString('Handoff Uncertain', $html);
     }
 
     private function health(Mysql $db, bool $detection, bool $forwarding): Health

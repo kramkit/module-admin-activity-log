@@ -5,6 +5,9 @@
         <job name="kramkit_activity_detect" instance="KramKit\AdminActivityLog\Cron\Evidence\Detect" method="execute">
             <schedule>* * * * *</schedule>
         </job>
+        <job name="kramkit_activity_email" instance="KramKit\AdminActivityLog\Cron\Evidence\Email" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
         <job name="kramkit_activity_forward" instance="KramKit\AdminActivityLog\Cron\Evidence\Forward" method="execute">
             <schedule>* * * * *</schedule>
         </job>

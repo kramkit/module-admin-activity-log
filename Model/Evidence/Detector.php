@@ -36,7 +36,11 @@ class Detector
                 array_pop($batch);
             }
             if ($batch) {
-                $this->evaluateBatch($db, $batch, $this->activeRecipients($db), $now);
+                $recipients = ['notice' => $this->activeRecipients($db, $this->policy->recipientIds())];
+                if ($this->policy->emailEnabled()) {
+                    $recipients['email_notice'] = $this->activeRecipients($db, $this->policy->emailRecipientIds());
+                }
+                $this->evaluateBatch($db, $batch, $recipients, $now);
                 // Each rule is a distinct signal. A page boundary may split one event's rules.
                 foreach ($this->byRule($batch) as $rule => $ids) {
                     $db->update($signals, ['evaluated_at' => $now], [
@@ -181,11 +185,11 @@ class Detector
             static fn ($id): array => ['finding_id' => $findingId, 'event_id' => $id],
             $ids
         ));
-        if ($recipients !== []) {
-            $notices = $this->resource->getTableName('kramkit_admin_activity_notice');
+        foreach (array_filter($recipients) as $channel => $userIds) {
+            $notices = $this->resource->getTableName('kramkit_admin_activity_' . $channel);
             $db->insertMultiple($notices, array_map(
                 static fn ($id): array => ['finding_id' => $findingId, 'recipient_id' => $id, 'created_at' => $now],
-                $recipients
+                $userIds
             ));
         }
         return [$start, $end];
@@ -232,9 +236,8 @@ class Detector
         return null;
     }
 
-    private function activeRecipients(AdapterInterface $db): array
+    private function activeRecipients(AdapterInterface $db, array $ids): array
     {
-        $ids = $this->policy->recipientIds();
         if ($ids === []) {
             return [];
         }

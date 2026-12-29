@@ -6,6 +6,7 @@ namespace KramKit\AdminActivityLog\Controller\Adminhtml\Event;
 use KramKit\AdminActivityLog\Model\StoredValues;
 use KramKit\AdminActivityLog\Model\Capture\EntityValues;
 use KramKit\AdminActivityLog\Model\Correction\Policy;
+use KramKit\AdminActivityLog\Model\Correction\Targets;
 use KramKit\AdminActivityLog\Model\Target;
 use KramKit\AdminActivityLog\Model\Impact\PriceEvent;
 use Magento\Framework\Exception\LocalizedException;
@@ -74,8 +75,9 @@ class View extends Action implements HttpGetActionInterface
 
     private function canCorrect(array $event): bool
     {
-        if (!$this->_authorization->isAllowed(Policy::REQUEST_PERMISSION)
-            || !$this->_authorization->isAllowed(Policy::WRITE_PERMISSION)
+        $permission = Targets::permission($event['entity_id']);
+        if ($permission === null || !$this->_authorization->isAllowed(Policy::REQUEST_PERMISSION)
+            || !$this->_authorization->isAllowed($permission)
         ) {
             return false;
         }

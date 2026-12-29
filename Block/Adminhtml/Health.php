@@ -73,8 +73,22 @@ class Health extends Template
             'detection' => __('Detection'),
             'forwarding' => __('Evidence Forwarding'),
             'verification' => __('Receipt Verification'),
+            'email' => __('Finding Email'),
             default => __('%1', $job),
         };
+    }
+
+    public function emailStatusLabels(): array
+    {
+        return [
+            'pending' => __('Pending'),
+            'sending' => __('Handoff In Progress'),
+            'handed_off' => __('Handed to Mail Transport'),
+            'uncertain' => __('Handoff Uncertain'),
+            'failed' => __('Preparation Failed'),
+            'suppressed' => __('Suppressed'),
+            'expired' => __('Expired'),
+        ];
     }
 
     public function heartbeatStatusLabel(string $status): Phrase

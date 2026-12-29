@@ -27,6 +27,30 @@ Cleanup then runs in up to 40 separate transactions with a one-second budget che
 
 In **Stores → Configuration → Advanced → Admin Activity Log → Detection and Evidence**, configure up to 32 active Admin user IDs as inbox recipients. Each recipient needs journal and findings access. A finding queues one in-Admin alert per eligible recipient. The delivery worker applies the configured rolling hourly limit separately to each recipient and leaves excess alerts pending. The inbox offers a **Mark as Read** action. Each finding and recipient pair retains a single delivery record across retries. The default limit is ten per recipient per hour. The default recipient list is empty. Open cases retain their evidence references. The case cleanup period starts at resolution and defaults to 180 days.
 
+## Email finding summaries
+
+Email is off by default. Before enabling it, verify Magento transactional mail, the **General Contact** sender identity and the absolute HTTPS URL for the Admin. Magento uses the configured custom Admin URL when enabled and the default secure web base URL otherwise. Keep the site’s normal Admin sign-in and URL key settings.
+
+In **Stores → Configuration → Advanced → Admin Activity Log → Detection and Evidence**, enter up to 32 active Admin user IDs in **Email recipients**, enable **Email new findings** and save the configuration. Each recipient needs **View Admin Activity Log** and **Review Activity Findings**. The list is independent of the Admin inbox. Each new finding queues at most one email per listed active account. Earlier findings remain available in Admin.
+
+The message includes the finding ID, the rule category and a link to Magento Admin. The link uses no session or secret key. It opens the case through the recipient’s current Admin session and permissions. If Magento opens its sign-in page, finish signing in and reopen the link. Before handing off mail, the worker checks the current address and permissions on the account and confirms the finding is still open. Actors, target identifiers, evidence and changed values stay in the journal.
+
+The `kramkit_activity_email` job runs every minute and processes up to 20 queued notices per run with a two-second budget checked between notices. An individual mail handoff can extend that run. The configured **Notifications per recipient per hour** applies separately to email and the Admin inbox. The email quota uses a rolling hour and includes uncertain mail handoffs. Quota-delayed email stays pending for up to 24 hours. The worker suppresses pending email when it observes that delivery is disabled or the recipient has been removed. Keep Magento cron running after opting out so it can process the pending queue.
+
+Check **System → Tools → Activity Health and Coverage → Finding Email** for queued age and status counts. `bin/magento kramkit:activity:health` reports the same aggregate data and the email cron heartbeat. These counts contain no recipient addresses.
+
+| Status | Meaning and operator action |
+| --- | --- |
+| Pending | Waiting for a worker, an available quota slot or a preparation retry. Preparation errors retry after five and ten minutes. |
+| Handoff In Progress | The worker committed the handoff marker. An unfinished marker becomes uncertain after 15 minutes. |
+| Handed to Mail Transport | Magento’s configured mail transport returned successfully. Check approved relay records for delivery confirmation if needed. |
+| Handoff Uncertain | The mail transport failed or the worker stopped after marking the handoff. The relay may already have accepted the email. The worker does not resend it. |
+| Preparation Failed | Three attempts to prepare or validate the message failed before handoff. Check Magento mail settings, the sender and the HTTPS Admin URL. |
+| Suppressed | The feature or recipient is no longer eligible, the account lacks a usable address, or the case is unavailable or resolved. |
+| Expired | The email was still pending 24 hours after queuing. |
+
+Terminal statuses remain in the worker queue for up to 30 days plus any bounded cleanup backlog. These rows contain finding and Admin user IDs, timestamps and delivery state. If a finding is pruned sooner, its email handoff still counts for the remainder of its quota window. The email worker never sends when started inside a database transaction. For isolated testing, opt into the Magento integration suite described in [Verification](Verification.md#reproducible-checks). The finding email test uses Magento’s actual template and a local fake transport.
+
 ## Export a case
 
 1. Open the case and select **Export Case**.

@@ -34,8 +34,23 @@ class Policy
 
     public function recipientIds(): array
     {
+        return $this->configuredRecipients('recipient_ids');
+    }
+
+    public function emailEnabled(): bool
+    {
+        return $this->config->isSetFlag(self::XML_PATH . 'email_enabled');
+    }
+
+    public function emailRecipientIds(): array
+    {
+        return $this->configuredRecipients('email_recipient_ids');
+    }
+
+    private function configuredRecipients(string $field): array
+    {
         $recipients = [];
-        foreach (explode(',', (string) $this->config->getValue(self::XML_PATH . 'recipient_ids')) as $value) {
+        foreach (explode(',', (string) $this->config->getValue(self::XML_PATH . $field)) as $value) {
             $id = filter_var(trim($value), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 4294967295]]);
             if ($id !== false) {
                 $recipients[$id] = $id;

@@ -21,7 +21,7 @@
                 </field>
                 <field id="alert_limit" translate="label comment" type="text" sortOrder="30" showInDefault="1">
                     <label>Notifications per recipient per hour</label>
-                    <comment>1 to 100.</comment>
+                    <comment>1 to 100 per channel. The Admin inbox and email use separate hourly limits.</comment>
                     <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
                     <validate>required-entry validate-digits validate-greater-than-zero</validate>
                 </field>
@@ -36,6 +36,17 @@
                     <comment>Provision a dedicated external directory and configure the deployment first.</comment>
                     <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="email_enabled" translate="label comment" type="select" sortOrder="60" showInDefault="1">
+                    <label>Email new findings</label>
+                    <comment>Send a brief summary of new findings through Magento email. Requires an HTTPS Admin URL.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="email_recipient_ids" translate="label comment" type="text" sortOrder="70" showInDefault="1">
+                    <label>Email recipients</label>
+                    <comment>Enter up to 32 active Admin user IDs, separated by commas. Each needs permission to view the activity log and review findings. Magento uses the current email on each account.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
                 </field>
             </group>
             <group id="network" translate="label" sortOrder="20" showInDefault="1">

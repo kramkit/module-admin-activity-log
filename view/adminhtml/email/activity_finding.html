@@ -1,0 +1,8 @@
+<!--@subject {{trans "Admin Activity Log finding"}} @-->
+<!--@vars {
+"var finding_id":"Finding ID",
+"var category":"Finding category",
+"var finding_url":"Admin finding link"
+} @-->
+<p>{{trans "Finding #%finding_id: %category." finding_id=$finding_id category=$category}}</p>
+<p><a href="{{var finding_url|escape}}">{{trans "Review finding in Magento Admin"}}</a></p>

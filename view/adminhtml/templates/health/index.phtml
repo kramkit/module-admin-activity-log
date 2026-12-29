@@ -75,6 +75,35 @@ $snapshot = $block->getSnapshot();
         </table>
     </section>
 
+    <?php $email = $snapshot['finding_email']; ?>
+    <section class="admin__page-section" aria-labelledby="activity-health-email">
+        <div class="admin__page-section-title">
+            <h2 class="title" id="activity-health-email"><?= $escaper->escapeHtml(__('Finding Email')) ?></h2>
+        </div>
+        <table class="admin__table-secondary">
+            <tbody>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Email Policy')) ?></th>
+                    <td><?= $escaper->escapeHtml($email['enabled'] ? __('Enabled') : __('Disabled')) ?></td>
+                </tr>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Oldest Pending Finding Email')) ?></th>
+                    <td><?= $escaper->escapeHtml($block->queueAgeLabel(
+                        $email['counts']['pending'] ?? 0,
+                        $email['oldest_pending_at'],
+                        $email['oldest_pending_age_seconds']
+                    )) ?></td>
+                </tr>
+                <?php foreach ($block->emailStatusLabels() as $status => $label): ?>
+                    <tr>
+                        <th scope="row"><?= $escaper->escapeHtml($label) ?></th>
+                        <td><?= $escaper->escapeHtml($email['counts'][$status] ?? 0) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </section>
+
     <section class="admin__page-section" aria-labelledby="activity-health-diagnostics">
         <div class="admin__page-section-title">
             <h2 class="title" id="activity-health-diagnostics"><?= $escaper->escapeHtml(__('Capture Diagnostics')) ?></h2>

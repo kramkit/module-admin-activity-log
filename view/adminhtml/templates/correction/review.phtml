@@ -5,20 +5,17 @@ $review = $block->getData('review');
 $plan = $block->getData('plan');
 $sourceId = (int) $block->getData('source_event_id');
 $reasons = $block->reasons();
-$inherit = __('Inherit the configured default');
-$path = $review['path'] ?? \KramKit\AdminActivityLog\Model\Correction\Revision::PATH;
-$threshold = $path === \KramKit\AdminActivityLog\Model\Correction\Revision::THRESHOLD;
-$defaultAmount = $review['parentValue'] ?? __('No minimum configured');
+$impact = $block->impact();
 $summary = [
-    [__('Setting'), $threshold ? __('Free Shipping minimum order amount') : __('Flat Rate price')],
+    [__('Setting'), $block->settingLabel()],
     [__('Website'), $review['websiteCode']],
-    [__('Configuration Path'), $path],
-    [__('Recorded Before'), $review['recordedBefore'] ?? $inherit],
-    [__('Recorded After'), $review['recordedAfter'] ?? $inherit],
-    [__('Live Override at Review'), $review['recordedAfter'] ?? $inherit],
-    [__('Proposed Override'), $review['recordedBefore'] ?? $inherit],
-    [__('Default Amount at Review'), $defaultAmount],
-    [__('Website Amount After Correction'), $review['recordedBefore'] ?? $defaultAmount],
+    [__('Configuration Path'), $block->path()],
+    [__('Recorded Before'), $block->valueLabel($review['recordedBefore'])],
+    [__('Recorded After'), $block->valueLabel($review['recordedAfter'])],
+    [__('Live Override at Review'), $block->valueLabel($review['recordedAfter'])],
+    [__('Proposed Override'), $block->valueLabel($review['recordedBefore'])],
+    [__('Default Value at Review'), $block->valueLabel($review['parentValue'], true)],
+    [__('Website Value After Correction'), $block->valueLabel($review['recordedBefore'] ?? $review['parentValue'], true)],
 ];
 if ($plan) {
     $summary[] = [__('Reason'), $reasons[$plan['reason_code']] ?? __('Unavailable')];
@@ -56,11 +53,11 @@ if ($plan) {
     <?php endforeach; ?>
     </tbody>
 </table>
-<p><?= $escaper->escapeHtml(__('Store views without an override inherit the website amount.')) ?></p>
-<p><?= $escaper->escapeHtml(__('This correction applies to one website and requires a separate approver. Any later amount change must go through a new review.')) ?></p>
+<p><?= $escaper->escapeHtml(__('Store views without an override inherit the website value.')) ?></p>
+<p><?= $escaper->escapeHtml(__('This correction applies to one website and requires a different administrator to approve it.')) ?></p>
 
-<?php if ($threshold): ?>
-    <p><?= $escaper->escapeHtml(__('Lowering or removing a minimum can make more orders eligible for free shipping. This action does not enable the carrier or recalculate orders.')) ?></p>
+<?php if ($impact): ?>
+    <p><?= $escaper->escapeHtml($impact) ?></p>
 <?php endif; ?>
 
 <?php if (!$plan): ?>
