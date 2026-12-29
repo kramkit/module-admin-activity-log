@@ -1,0 +1,39 @@
+<?php
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\Export\Form $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$id = (int) $block->getData('finding_id');
+?>
+<p>
+    <a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/finding/view', ['finding_id' => $id])) ?>">
+        <?= $escaper->escapeHtml(__('Back to Case')) ?>
+    </a>
+</p>
+<form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/export/download')) ?>">
+    <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+    <input type="hidden" name="finding_id" value="<?= $escaper->escapeHtmlAttr($id) ?>">
+    <fieldset class="admin__fieldset">
+        <legend class="admin__legend"><span><?= $escaper->escapeHtml(__('Evidence Scope')) ?></span></legend>
+        <label for="evidence-scope"><?= $escaper->escapeHtml(__('Storage Scope')) ?></label>
+        <select class="admin__control-select" id="evidence-scope" name="scope">
+            <option value="any"><?= $escaper->escapeHtml(__('All Scopes')) ?></option>
+            <?php foreach ($block->getData('scopes') as $scope): ?>
+                <option value="<?= $escaper->escapeHtmlAttr($scope) ?>">
+                    <?= $escaper->escapeHtml($scope === 'unscoped' ? __('Unscoped') : $scope) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+    </fieldset>
+    <fieldset class="admin__fieldset">
+        <legend class="admin__legend"><span><?= $escaper->escapeHtml(__('CSV Columns')) ?></span></legend>
+        <?php foreach ($block->getData('fields') as $field): ?>
+            <div class="admin__field admin__field-option">
+                <input class="admin__control-checkbox" type="checkbox" id="case-field-<?= $escaper->escapeHtmlAttr($field) ?>"
+                       name="fields[]" value="<?= $escaper->escapeHtmlAttr($field) ?>"<?= $block->selectedByDefault($field) ? ' checked' : '' ?>>
+                <label class="admin__field-label" for="case-field-<?= $escaper->escapeHtmlAttr($field) ?>">
+                    <span><?= $escaper->escapeHtml($block->fieldLabel($field)) ?></span>
+                </label>
+            </div>
+        <?php endforeach; ?>
+    </fieldset>
+    <button type="submit" class="action-primary"><?= $escaper->escapeHtml(__('Download CSV')) ?></button>
+</form>

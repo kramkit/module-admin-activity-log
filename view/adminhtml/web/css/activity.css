@@ -1,0 +1,171 @@
+.kramkit-activity .page-content :focus-visible {
+    outline: 3px solid #006bb4;
+    outline-offset: 3px;
+}
+.kramkit-activity .kramkit-activity-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    margin-bottom: 2rem;
+    padding: .4rem;
+}
+.kramkit-activity .kramkit-activity-scroll table {
+    min-width: 62rem;
+    margin-bottom: 0;
+}
+.kramkit-activity .admin__page-section td {
+    overflow-wrap: anywhere;
+}
+.kramkit-activity .page-content form > button {
+    margin: .6rem .6rem .6rem 0;
+}
+@media (max-width: 1023px) {
+    body.kramkit-activity {
+        min-width: 0;
+    }
+    .kramkit-activity .page-wrapper {
+        width: calc(100% - 9rem);
+    }
+    .kramkit-activity .page-content,
+    .kramkit-activity .page-header,
+    .kramkit-activity .page-footer {
+        padding-left: 1.5rem;
+        padding-right: 1.5rem;
+    }
+    .kramkit-activity .page-title-wrapper,
+    .kramkit-activity .page-header > div,
+    .kramkit-activity .page-footer-content > div {
+        float: none;
+        width: 100%;
+    }
+    .kramkit-activity .page-title {
+        white-space: normal;
+        font-size: clamp(1.85rem, 5vw, 2.2rem);
+        word-break: normal;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+    }
+    .kramkit-activity .page-main-actions,
+    .kramkit-activity .page-main-actions .page-actions {
+        position: static;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        max-width: 100%;
+        margin: 0 0 1rem;
+        padding: 1rem 0;
+    }
+    .kramkit-activity .page-main-actions .page-actions > * {
+        margin: 0;
+        white-space: normal;
+    }
+    .kramkit-activity .page-content {
+        overflow-wrap: anywhere;
+    }
+    .kramkit-activity :is(button, select, input, .admin__control-text) {
+        max-width: 100%;
+        white-space: normal;
+    }
+    .kramkit-activity .admin__data-grid-wrap {
+        overflow-x: auto;
+    }
+}
+@media (max-width: 650px) {
+    .kramkit-activity :not(.kramkit-activity-scroll) > .admin__table-secondary :is(th, td) {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .kramkit-activity :not(.kramkit-activity-scroll) > .admin__table-secondary th {
+        padding-bottom: 0;
+    }
+    .kramkit-activity .admin__page-section-title .title {
+        display: block;
+        font-size: 1.8rem;
+        white-space: normal;
+    }
+}
+.kramkit-activity .kramkit-price-change {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    max-width: 60rem;
+    gap: 1.2rem;
+    margin: 0 0 2rem;
+}
+.kramkit-activity .kramkit-price-change > div {
+    padding: 1.2rem 1.6rem;
+    background: #f5f5f5;
+    border-left: .3rem solid #c7c7c7;
+}
+.kramkit-activity .kramkit-price-change > div:last-child {
+    border-color: #007bdb;
+    background: #edf6fc;
+}
+.kramkit-activity .kramkit-price-change dd {
+    margin: .4rem 0 0;
+    font-size: 1.8rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.kramkit-activity .kramkit-activity-scroll .kramkit-timeline {
+    min-width: 108rem;
+}
+.kramkit-activity .kramkit-timeline :is(th, td) {
+    min-width: 11rem;
+}
+.kramkit-activity .kramkit-timeline :is(th, td):nth-child(3) {
+    min-width: 14rem;
+}
+.kramkit-activity .kramkit-timeline tbody th[scope="row"] {
+    background: #fff;
+    color: #263749;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.kramkit-activity .kramkit-timeline tbody th[scope="row"] a {
+    color: #00528a;
+    text-decoration: underline;
+}
+.kramkit-activity .kramkit-timeline tbody tr.kramkit-timeline-source > :is(th, td) {
+    background: #edf6fc;
+}
+.kramkit-activity .kramkit-timeline-source th[scope="row"] {
+    box-shadow: inset .3rem 0 #007bdb;
+}
+.kramkit-activity .kramkit-filter-panel {
+    min-width: 0;
+    margin: 0 0 1.8rem;
+    padding: 1.5rem;
+    border: 1px solid #d6d6d6;
+}
+.kramkit-activity .kramkit-filter-heading {
+    padding: 0 .5rem;
+    font-weight: 600;
+}
+.kramkit-activity .kramkit-timeline-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    align-items: end;
+    gap: 1.2rem;
+    margin-bottom: 1.5rem;
+}
+.kramkit-activity .kramkit-filter-field {
+    min-width: 0;
+}
+.kramkit-activity .kramkit-filter-field label {
+    display: block;
+    margin-bottom: .5rem;
+    font-weight: 600;
+}
+.kramkit-activity .kramkit-filter-value :is(input, select) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 3.5rem;
+}
+.kramkit-activity .kramkit-filter-panel .action-secondary {
+    display: inline-block;
+    margin: .3rem .6rem .3rem 0;
+}

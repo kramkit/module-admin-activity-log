@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="content">
+            <block class="KramKit\AdminActivityLog\Block\Adminhtml\RecordHistory"
+                   name="kramkit.adminactivity.history" template="KramKit_AdminActivityLog::event/history.phtml"
+                   aclResource="KramKit_AdminActivityLog::view" after="-">
+                <arguments>
+                    <argument name="target" xsi:type="string">order</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

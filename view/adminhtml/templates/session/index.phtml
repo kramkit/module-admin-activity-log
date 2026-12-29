@@ -1,0 +1,64 @@
+<?php
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\Session\Listing $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$rows = $block->rows();
+$hasMore = count($rows) > \KramKit\AdminActivityLog\Model\Session\Sessions::PAGE_SIZE;
+if ($hasMore) {
+    array_pop($rows);
+}
+$canViewPersonal = $block->canViewPersonal();
+$canTerminate = $block->canTerminate();
+?>
+<?php if ($rows): ?>
+    <div class="kramkit-activity-scroll" tabindex="0" role="region"
+         aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+        <table class="data-grid">
+            <thead>
+                <tr>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Record ID')) ?></th>
+                    <?php if ($canViewPersonal): ?>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Admin User ID')) ?></th>
+                    <?php endif; ?>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Started (UTC)')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Last Activity (UTC)')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Action')) ?></th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($rows as $row): ?>
+                <tr>
+                    <td><?= $escaper->escapeHtml($row['id']) ?></td>
+                    <?php if ($canViewPersonal): ?>
+                        <td><?= $escaper->escapeHtml($row['user_id'] ?? __('Unavailable')) ?></td>
+                    <?php endif; ?>
+                    <td><?= $escaper->escapeHtml($row['created_at']) ?></td>
+                    <td><?= $escaper->escapeHtml($row['updated_at']) ?></td>
+                    <td>
+                        <?php if ($block->isCurrent((int) $row['id'])): ?>
+                            <?= $escaper->escapeHtml(__('Current session')) ?>
+                        <?php elseif ($canTerminate): ?>
+                            <a href="<?= $escaper->escapeUrl($block->getUrl(
+                                'kramkit_adminactivity/session/confirm',
+                                ['id' => (int) $row['id']]
+                            )) ?>"><?= $escaper->escapeHtml(__('Terminate')) ?></a>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php else: ?>
+    <p><?= $escaper->escapeHtml(__('No active Admin session records on this page.')) ?></p>
+<?php endif; ?>
+<?php if ($block->getRequest()->getParam('before')): ?>
+    <a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/session/index')) ?>">
+        <?= $escaper->escapeHtml(__('First page')) ?>
+    </a>
+<?php endif; ?>
+<?php if ($hasMore): ?>
+    <a href="<?= $escaper->escapeUrl($block->getUrl(
+        'kramkit_adminactivity/session/index',
+        ['before' => (int) end($rows)['id']]
+    )) ?>"><?= $escaper->escapeHtml(__('Next page')) ?></a>
+<?php endif; ?>

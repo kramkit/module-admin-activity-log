@@ -1,0 +1,149 @@
+<?php
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\Impact $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$report = $block->getData('report');
+$event = $report['event'];
+$catalog = $report['catalog'];
+$unavailable = __('Unavailable');
+?>
+<div class="page-main-actions">
+    <div class="page-actions">
+        <a class="action-default scalable back"
+           href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/view', [
+               'event_id' => (int) $event['event_id'],
+           ])) ?>">
+            <?= $escaper->escapeHtml(__('Back to Activity Event')) ?>
+        </a>
+    </div>
+</div>
+<section class="admin__page-section">
+    <div class="admin__page-section-title">
+        <h2 class="title"><?= $escaper->escapeHtml(__('Recorded Price Transition')) ?></h2>
+    </div>
+    <dl>
+        <dt><?= $escaper->escapeHtml(__('Product at Capture')) ?></dt>
+        <dd><?= $escaper->escapeHtml(__('%1 (product #%2)', $event['product_sku'] ?? $unavailable, $event['entity_id'])) ?></dd>
+        <dt><?= $escaper->escapeHtml(__('Recorded At (UTC)')) ?></dt>
+        <dd><?= $escaper->escapeHtml($event['occurred_at']) ?></dd>
+        <dt><?= $escaper->escapeHtml(__('Storage Scope at Capture')) ?></dt>
+        <dd><?= $escaper->escapeHtml($event['scope_label'] ? __('%1 (%2)', $event['scope_label'], $event['scope']) : $event['scope']) ?></dd>
+        <dt><?= $escaper->escapeHtml(__('Base Currency Recorded at Capture')) ?></dt>
+        <dd><?= $escaper->escapeHtml($event['base_currency'] ?? $unavailable) ?></dd>
+    </dl>
+    <?php foreach ($report['changes'] as $field => $change): ?>
+        <h3><?= $escaper->escapeHtml($block->priceLabel($field)) ?></h3>
+        <dl class="kramkit-price-change">
+            <?php foreach (['before' => __('Before'), 'after' => __('After')] as $key => $label): ?>
+                <div>
+                    <dt><?= $escaper->escapeHtml($label) ?></dt>
+                    <dd><?= $escaper->escapeHtml($block->storedValue($change[$key], $change[$key . '_exists'])) ?></dd>
+                </div>
+            <?php endforeach; ?>
+        </dl>
+    <?php endforeach; ?>
+</section>
+<?php if ($report['state'] !== 'available'): ?>
+    <div class="message message-notice">
+        <?= $escaper->escapeHtml($block->catalogState($report['state'])) ?>
+    </div>
+    <?php return; ?>
+<?php endif; ?>
+<section class="admin__page-section">
+    <div class="admin__page-section-title">
+        <h2 class="title"><?= $escaper->escapeHtml(__('Current Stored Prices and Inheritance')) ?></h2>
+    </div>
+    <p><?= $escaper->escapeHtml(__('Current SKU: %1. Catalog price scope: %2.', $catalog['product']['sku'],
+        $catalog['global'] ? __('Global') : __('Website'))) ?></p>
+    <p><?= $escaper->escapeHtml(__('Website pricing uses store-view rows. A missing store row inherits Default. Global pricing reads Default even when a store override remains.')) ?></p>
+    <?php if ($catalog['event_store_id'] > 0 && $catalog['event_website_id'] === null): ?>
+        <div class="message message-notice">
+            <?= $escaper->escapeHtml(__('The captured store view is unavailable today.')) ?>
+        </div>
+    <?php elseif ($catalog['event_website_id'] !== null && !isset($catalog['sites'][$catalog['event_website_id']])): ?>
+        <div class="message message-notice">
+            <?= $escaper->escapeHtml(__('The product is no longer assigned to the website of the captured store view.')) ?>
+        </div>
+    <?php endif; ?>
+    <?php $scopes = [0 => ['currency' => $catalog['default_currency'], 'fields' => $catalog['default_fields']]]
+        + $catalog['scopes']; ?>
+    <div class="kramkit-activity-scroll" tabindex="0" role="region"
+         aria-label="<?= $escaper->escapeHtmlAttr(__('Current stored prices')) ?>">
+        <table class="data-grid">
+            <thead>
+                <tr>
+                    <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Storage Scope')) ?></th>
+                    <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Base Currency')) ?></th>
+                    <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Field')) ?></th>
+                    <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Stored Row')) ?></th>
+                    <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Source for This Scope')) ?></th>
+                    <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Source Value')) ?></th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($scopes as $id => $scope): ?>
+                <?php foreach ($scope['fields'] as $field => $value): ?>
+                    <tr>
+                        <th scope="row">
+                            <?= $escaper->escapeHtml($block->scopeLabel($id, $scope)) ?>
+                            <?php if ($id === $catalog['event_store_id']): ?>
+                                <strong><?= $escaper->escapeHtml(__('Captured scope')) ?></strong>
+                            <?php endif; ?>
+                        </th>
+                        <td><?= $escaper->escapeHtml($scope['currency'] ?? $unavailable) ?></td>
+                        <td><?= $escaper->escapeHtml($block->priceLabel($field)) ?></td>
+                        <td><?= $escaper->escapeHtml($block->storedValue($value['stored'], $value['stored_exists'])) ?></td>
+                        <td><?= $escaper->escapeHtml($block->scopeLabel($value['source_store_id'], $scope)) ?></td>
+                        <td><?= $escaper->escapeHtml($block->storedValue($value['source'], $value['source_exists'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+<section class="admin__page-section">
+    <div class="admin__page-section-title">
+        <h2 class="title"><?= $escaper->escapeHtml(__('Current Website Price Index for Guests (Group 0)')) ?></h2>
+    </div>
+    <p><?= $escaper->escapeHtml(__('These values come from the active Magento price index. Storefront and checkout prices can differ with rule timing, currency, options, quantity, taxes, and cart conditions.')) ?></p>
+    <?php if ($catalog['sites'] === []): ?>
+        <div class="message message-notice">
+            <?= $escaper->escapeHtml(__('The product has no current website assignments.')) ?>
+        </div>
+    <?php else: ?>
+        <div class="kramkit-activity-scroll" tabindex="0" role="region"
+             aria-label="<?= $escaper->escapeHtmlAttr(__('Current website price index')) ?>">
+            <table class="data-grid">
+                <thead>
+                    <tr>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Website')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Current Website Default Store')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Website Base Currency')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Indexed Regular Price')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Indexed Final Price')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Index Check')) ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($catalog['sites'] as $id => $site): ?>
+                    <tr>
+                        <th scope="row">
+                            <?= $escaper->escapeHtml(__('%1 (website #%2)', $site['name'] ?? $unavailable, $id)) ?>
+                            <?php if ($site['selected']): ?>
+                                <strong><?= $escaper->escapeHtml(__('Captured store belongs to this website today')) ?></strong>
+                            <?php endif; ?>
+                        </th>
+                        <td><?= $escaper->escapeHtml($site['default_store_id']
+                            ? __('%1 (stores/%2)', $site['default_store'], $site['default_store_id'])
+                            : $unavailable) ?></td>
+                        <td><?= $escaper->escapeHtml($site['currency'] ?? $unavailable) ?></td>
+                        <td><?= $escaper->escapeHtml($site['index']['price'] ?? $unavailable) ?></td>
+                        <td><?= $escaper->escapeHtml($site['index']['final_price'] ?? $unavailable) ?></td>
+                        <td><?= $escaper->escapeHtml($block->indexState($site['index_state'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</section>

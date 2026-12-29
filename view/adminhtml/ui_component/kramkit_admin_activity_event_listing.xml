@@ -1,0 +1,154 @@
+<?xml version="1.0"?>
+<listing xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Ui:etc/ui_configuration.xsd">
+    <argument name="data" xsi:type="array">
+        <item name="js_config" xsi:type="array">
+            <item name="provider" xsi:type="string">kramkit_admin_activity_event_listing.kramkit_admin_activity_event_listing_data_source</item>
+        </item>
+    </argument>
+    <settings>
+        <spinner>activity_event_columns</spinner>
+        <deps>
+            <dep>kramkit_admin_activity_event_listing.kramkit_admin_activity_event_listing_data_source</dep>
+        </deps>
+    </settings>
+    <dataSource name="kramkit_admin_activity_event_listing_data_source" component="Magento_Ui/js/grid/provider">
+        <settings>
+            <storageConfig>
+                <param name="indexField" xsi:type="string">event_id</param>
+            </storageConfig>
+            <updateUrl path="mui/index/render"/>
+        </settings>
+        <aclResource>KramKit_AdminActivityLog::view</aclResource>
+        <dataProvider class="Magento\Framework\View\Element\UiComponent\DataProvider\DataProvider"
+                      name="kramkit_admin_activity_event_listing_data_source">
+            <settings>
+                <requestFieldName>event_id</requestFieldName>
+                <primaryFieldName>event_id</primaryFieldName>
+            </settings>
+        </dataProvider>
+    </dataSource>
+    <listingToolbar name="listing_top">
+        <bookmark name="bookmarks"/>
+        <columnsControls name="columns_controls"/>
+        <filters name="listing_filters"/>
+        <paging name="listing_paging"/>
+    </listingToolbar>
+    <columns name="activity_event_columns">
+        <column name="event_id" sortOrder="10">
+            <settings>
+                <filter>textRange</filter>
+                <label translate="true">Event ID</label>
+            </settings>
+        </column>
+        <column name="occurred_at" sortOrder="20" class="Magento\Ui\Component\Listing\Columns\Date"
+                component="Magento_Ui/js/grid/columns/date">
+            <argument name="data" xsi:type="array">
+                <item name="config" xsi:type="array">
+                    <item name="userDefined" xsi:type="boolean">true</item>
+                </item>
+            </argument>
+            <settings>
+                <filter>dateRange</filter>
+                <dataType>date</dataType>
+                <label translate="true">Occurred At (UTC)</label>
+                <sorting>desc</sorting>
+                <timezone>false</timezone>
+            </settings>
+        </column>
+        <column name="event_type" sortOrder="30">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Event Type</label>
+            </settings>
+        </column>
+        <column name="outcome" sortOrder="40">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Outcome</label>
+            </settings>
+        </column>
+        <column name="actor_name" sortOrder="50">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Admin Username</label>
+            </settings>
+        </column>
+        <column name="actor_id" sortOrder="60">
+            <settings>
+                <filter>textRange</filter>
+                <label translate="true">Admin User ID</label>
+            </settings>
+        </column>
+        <column name="entity_type" sortOrder="70">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Entity Type</label>
+            </settings>
+        </column>
+        <column name="entity_id" sortOrder="80">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Entity ID or Path (exact)</label>
+            </settings>
+        </column>
+        <column name="product_sku" sortOrder="83">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">SKU (exact, including previous)</label>
+            </settings>
+        </column>
+        <column name="changed_fields" sortOrder="85">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Changed Fields</label>
+            </settings>
+        </column>
+        <column name="scope" sortOrder="90">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Scope</label>
+            </settings>
+        </column>
+        <column name="correlation_id" sortOrder="100">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Correlation ID</label>
+                <visible>false</visible>
+            </settings>
+        </column>
+        <column name="channel" sortOrder="42">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Channel</label>
+            </settings>
+        </column>
+        <column name="initiator" sortOrder="47">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">Initiator</label>
+                <visible>false</visible>
+            </settings>
+        </column>
+        <column name="parent_event_id" sortOrder="95">
+            <settings>
+                <filter>textRange</filter>
+                <label translate="true">Parent Event ID</label>
+                <visible>false</visible>
+            </settings>
+        </column>
+        <column name="held" sortOrder="97">
+            <settings>
+                <filter>text</filter>
+                <label translate="true">On Hold (1 or 0)</label>
+                <visible>false</visible>
+            </settings>
+        </column>
+        <actionsColumn name="actions" sortOrder="110" class="KramKit\AdminActivityLog\Ui\Component\Listing\EventActions">
+            <settings>
+                <indexField>event_id</indexField>
+                <label translate="true">Action</label>
+            </settings>
+        </actionsColumn>
+    </columns>
+</listing>

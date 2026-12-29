@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <update handle="kramkit_activity_readability"/>
+    <body>
+        <referenceContainer name="content">
+            <block class="KramKit\AdminActivityLog\Block\Adminhtml\Impact" name="kramkit.adminactivity.impact"
+                   template="KramKit_AdminActivityLog::event/impact.phtml"
+                   aclResource="KramKit_AdminActivityLog::view"/>
+        </referenceContainer>
+    </body>
+</page>

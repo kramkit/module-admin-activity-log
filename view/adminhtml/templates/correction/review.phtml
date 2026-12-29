@@ -1,0 +1,119 @@
+<?php
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\Correction\Review $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$review = $block->getData('review');
+$plan = $block->getData('plan');
+$sourceId = (int) $block->getData('source_event_id');
+$reasons = $block->reasons();
+$inherit = __('Inherit the configured default');
+$path = $review['path'] ?? \KramKit\AdminActivityLog\Model\Correction\Revision::PATH;
+$threshold = $path === \KramKit\AdminActivityLog\Model\Correction\Revision::THRESHOLD;
+$defaultAmount = $review['parentValue'] ?? __('No minimum configured');
+$summary = [
+    [__('Setting'), $threshold ? __('Free Shipping minimum order amount') : __('Flat Rate price')],
+    [__('Website'), $review['websiteCode']],
+    [__('Configuration Path'), $path],
+    [__('Recorded Before'), $review['recordedBefore'] ?? $inherit],
+    [__('Recorded After'), $review['recordedAfter'] ?? $inherit],
+    [__('Live Override at Review'), $review['recordedAfter'] ?? $inherit],
+    [__('Proposed Override'), $review['recordedBefore'] ?? $inherit],
+    [__('Default Amount at Review'), $defaultAmount],
+    [__('Website Amount After Correction'), $review['recordedBefore'] ?? $defaultAmount],
+];
+if ($plan) {
+    $summary[] = [__('Reason'), $reasons[$plan['reason_code']] ?? __('Unavailable')];
+    $summary[] = [__('Expires (UTC)'), $plan['expires_at']];
+    $labels = [
+        'pending' => $plan['expires_at'] <= gmdate('Y-m-d H:i:s') ? __('Expired') : __('Awaiting approval'),
+        'applied' => __('Applied'),
+        'rejected' => __('Rejected'),
+    ];
+    $summary[] = [__('Status'), $labels[$plan['status']] ?? __('Unavailable')];
+}
+?>
+<p>
+    <?php if ($block->canViewLedger()): ?>
+        <a href="<?= $escaper->escapeUrl($block->getUrl(
+            'kramkit_adminactivity/event/view',
+            ['event_id' => $sourceId]
+        )) ?>"><?= $escaper->escapeHtml(__('Source Event #%1', $sourceId)) ?></a>
+    <?php else: ?>
+        <?= $escaper->escapeHtml(__('Source Event #%1', $sourceId)) ?>
+    <?php endif; ?>
+    <?php if ($block->canAccessApprovalQueue()): ?>
+        <a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/correction/index')) ?>">
+            <?= $escaper->escapeHtml(__('Pending Corrections')) ?>
+        </a>
+    <?php endif; ?>
+</p>
+<table class="admin__table-secondary">
+    <tbody>
+    <?php foreach ($summary as [$label, $value]): ?>
+        <tr>
+            <th scope="row"><?= $escaper->escapeHtml($label) ?></th>
+            <td><?= $escaper->escapeHtml($value) ?></td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+<p><?= $escaper->escapeHtml(__('Store views without an override inherit the website amount.')) ?></p>
+<p><?= $escaper->escapeHtml(__('This correction applies to one website and requires a separate approver. Any later amount change must go through a new review.')) ?></p>
+
+<?php if ($threshold): ?>
+    <p><?= $escaper->escapeHtml(__('Lowering or removing a minimum can make more orders eligible for free shipping. This action does not enable the carrier or recalculate orders.')) ?></p>
+<?php endif; ?>
+
+<?php if (!$plan): ?>
+    <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/correction/propose')) ?>">
+        <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+        <input type="hidden" name="event_id" value="<?= $escaper->escapeHtmlAttr($sourceId) ?>">
+        <input type="hidden" name="review" value="<?= $escaper->escapeHtmlAttr($block->fingerprint()) ?>">
+        <fieldset class="admin__fieldset">
+            <div class="admin__field _required">
+                <label class="admin__field-label" for="correction-reason">
+                    <span><?= $escaper->escapeHtml(__('Correction Reason')) ?></span>
+                </label>
+                <div class="admin__field-control">
+                    <select class="admin__control-select" id="correction-reason" name="reason" required>
+                        <option value=""><?= $escaper->escapeHtml(__('Choose a reason')) ?></option>
+                        <?php foreach ($reasons as $code => $label): ?>
+                            <option value="<?= $escaper->escapeHtmlAttr($code) ?>">
+                                <?= $escaper->escapeHtml($label) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+        </fieldset>
+        <button type="submit" class="action-primary"><?= $escaper->escapeHtml(__('Request Approval')) ?></button>
+    </form>
+<?php elseif ($block->canApprove($plan) || $block->canRetryCacheRefresh($plan)): ?>
+    <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/correction/approve')) ?>">
+        <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+        <input type="hidden" name="id" value="<?= $escaper->escapeHtmlAttr($plan['plan_id']) ?>">
+        <input type="hidden" name="review" value="<?= $escaper->escapeHtmlAttr($block->fingerprint()) ?>">
+        <?php if ($plan['status'] === 'pending'): ?>
+            <button type="submit" class="action-secondary" name="decision" value="reject">
+                <?= $escaper->escapeHtml(__('Reject Without Changing Configuration')) ?>
+            </button>
+        <?php endif; ?>
+        <button type="submit" class="action-primary" name="decision" value="approve">
+            <?= $escaper->escapeHtml(
+                $plan['status'] === 'pending' ? __('Approve and Apply Correction') : __('Refresh Configuration Cache')
+            ) ?>
+        </button>
+    </form>
+<?php endif; ?>
+
+<?php if ($plan && $plan['receipt_event_id']): ?>
+    <p>
+        <?php if ($block->canViewLedger()): ?>
+            <a href="<?= $escaper->escapeUrl($block->getUrl(
+                'kramkit_adminactivity/event/view',
+                ['event_id' => (int) $plan['receipt_event_id']]
+            )) ?>"><?= $escaper->escapeHtml(__('Correction Receipt #%1', $plan['receipt_event_id'])) ?></a>
+        <?php else: ?>
+            <?= $escaper->escapeHtml(__('Correction Receipt #%1', $plan['receipt_event_id'])) ?>
+        <?php endif; ?>
+    </p>
+<?php endif; ?>

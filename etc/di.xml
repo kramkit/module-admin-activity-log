@@ -1,0 +1,105 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <preference for="KramKit\AdminActivityLog\Api\CaptureJournalInterface" type="KramKit\AdminActivityLog\Model\Capture\AdapterJournal"/>
+    <type name="Magento\Framework\Console\CommandList">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="kramkit_activity_guard" xsi:type="object">KramKit\AdminActivityLog\Console\Command\CorrectionRevisionCommand</item>
+                <item name="kramkit_activity_health" xsi:type="object">KramKit\AdminActivityLog\Console\Command\ActivityHealthCommand</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="KramKit\AdminActivityLog\Model\Capture\Context">
+        <arguments>
+            <argument name="auth" xsi:type="object">Magento\Backend\Model\Auth\Proxy</argument>
+            <argument name="userContext" xsi:type="object">Magento\Authorization\Model\UserContextInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\AdminActivityLog\Model\Network">
+        <arguments>
+            <argument name="session" xsi:type="object">Magento\Backend\Model\Auth\Session\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Authorization\Model\ResourceModel\Rules">
+        <plugin name="kramkit_activity_RoleGrants" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureRoleGrants"/>
+    </type>
+    <type name="Magento\User\Model\ResourceModel\User">
+        <plugin name="kramkit_activity_UserDelete" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureUserDelete"/>
+    </type>
+    <type name="Magento\Catalog\Model\ResourceModel\Product">
+        <plugin name="kramkit_activity_product_inventory" type="KramKit\AdminActivityLog\Plugin\Capture\ProductInventory"/>
+    </type>
+    <type name="Magento\Catalog\Model\ResourceModel\Product\Action">
+        <plugin name="kramkit_activity_MassAttributes" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureMassAttributes"/>
+    </type>
+    <type name="Magento\Catalog\Model\ResourceModel\GetProductTypeById">
+        <plugin name="kramkit_activity_stock_type" type="KramKit\AdminActivityLog\Model\Capture\StockIdentity"/>
+    </type>
+    <type name="Magento\CatalogInventory\Model\ResourceModel\Stock\Item">
+        <plugin name="kramkit_activity_stock_identity" type="KramKit\AdminActivityLog\Plugin\Capture\ProductInventory"
+                sortOrder="-10"/>
+    </type>
+    <type name="Magento\InventoryCatalog\Model\UpdateSourceItemBasedOnLegacyStockItem">
+        <plugin name="kramkit_activity_legacy_sync" type="KramKit\AdminActivityLog\Plugin\Capture\ProductInventory"/>
+    </type>
+    <type name="Magento\Inventory\Model\ResourceModel\SourceItem\Collection">
+        <plugin name="kramkit_activity_default_source_read" type="KramKit\AdminActivityLog\Plugin\Capture\DefaultSourceRead"/>
+    </type>
+    <type name="Magento\Inventory\Model\ResourceModel\SourceItem\SaveMultiple">
+        <plugin name="kramkit_activity_SourceItems" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureSourceItems"/>
+    </type>
+    <type name="Magento\Inventory\Model\ResourceModel\SourceItem\DeleteMultiple">
+        <plugin name="kramkit_activity_SourceItems" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureSourceItems"/>
+    </type>
+    <type name="Magento\ImportExport\Model\Import">
+        <plugin name="kramkit_activity_Import" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureImport"/>
+    </type>
+    <type name="Magento\ImportExport\Model\ResourceModel\Import\Data">
+        <plugin name="kramkit_activity_ImportBunch" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureImportBunch"/>
+    </type>
+    <type name="Magento\AsynchronousOperations\Model\BulkManagement">
+        <plugin name="kramkit_activity_Bulk" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureBulk"/>
+    </type>
+    <type name="Magento\AsynchronousOperations\Model\OperationProcessor">
+        <plugin name="kramkit_activity_Operation" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureOperation"/>
+    </type>
+    <type name="Magento\Cron\Observer\ProcessCronQueueObserver">
+        <plugin name="kramkit_activity_Cron" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureCron"/>
+    </type>
+    <type name="Magento\Catalog\Model\Attribute\Backend\Consumer">
+        <plugin name="kramkit_activity_CaptureOperation" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureOperation"/>
+    </type>
+    <type name="Magento\Catalog\Model\Attribute\Backend\ConsumerWebsiteAssign">
+        <plugin name="kramkit_activity_CaptureOperation" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureOperation"/>
+    </type>
+    <type name="Magento\Catalog\Model\Attribute\Backend\WebsiteSpecific\ValueSynchronizer">
+        <plugin name="kramkit_activity_CaptureOperation" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureOperation"/>
+    </type>
+    <type name="Magento\Framework\GraphQl\Query\QueryProcessor">
+        <plugin name="kramkit_activity_CaptureGraphQlMutation" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureGraphQlMutation"/>
+    </type>
+    <type name="Magento\Webapi\Controller\Rest\SynchronousRequestProcessor">
+        <plugin name="kramkit_activity_CaptureRestRequest" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureRestRequest"/>
+    </type>
+    <type name="Magento\Framework\MessageQueue\QueueInterface">
+        <plugin name="kramkit_activity_CaptureQueueDelivery" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureQueueDelivery"/>
+    </type>
+    <type name="Magento\Framework\MessageQueue\CallbackInvoker">
+        <plugin name="kramkit_activity_CaptureQueueDelivery" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureQueueDelivery"/>
+    </type>
+    <type name="KramKit\AdminActivityLog\Console\Command\ActivityHealthCommand">
+        <arguments>
+            <argument name="forwarder" xsi:type="object">KramKit\AdminActivityLog\Model\Evidence\Forwarder\Proxy</argument>
+            <argument name="health" xsi:type="object">KramKit\AdminActivityLog\Model\Health\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Integration\Model\AuthorizationService">
+        <plugin name="kramkit_activity_remove_grants" type="KramKit\AdminActivityLog\Plugin\Capture\CaptureIntegrationGrantRemoval"/>
+    </type>
+    <type name="KramKit\AdminActivityLog\Model\ScopeSnapshot">
+        <arguments>
+            <argument name="stores" xsi:type="object">Magento\Store\Model\StoreManagerInterface\Proxy</argument>
+        </arguments>
+    </type>
+</config>

@@ -1,0 +1,103 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="kramkit_admin_activity" translate="label" sortOrder="990" showInDefault="1" showInWebsite="0" showInStore="0">
+            <label>Admin Activity Log</label>
+            <tab>advanced</tab>
+            <resource>KramKit_AdminActivityLog::policy</resource>
+            <group id="evidence" translate="label" sortOrder="10" showInDefault="1">
+                <label>Detection and Evidence</label>
+                <field id="detection_enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1">
+                    <label>Detect patterns</label>
+                    <comment>Generate new signals for supported events. Scheduled jobs process pending signals.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="recipient_ids" translate="label comment" type="text" sortOrder="20" showInDefault="1">
+                    <label>Inbox recipients</label>
+                    <comment>Comma-separated active Admin user IDs, up to 32. Each recipient needs findings access.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                </field>
+                <field id="alert_limit" translate="label comment" type="text" sortOrder="30" showInDefault="1">
+                    <label>Notifications per recipient per hour</label>
+                    <comment>1 to 100.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="finding_days" translate="label comment" type="text" sortOrder="40" showInDefault="1">
+                    <label>Resolved finding retention in days</label>
+                    <comment>1 to 3650. Open findings stay available.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="forward_enabled" translate="label comment" type="select" sortOrder="50" showInDefault="1">
+                    <label>Forward redacted evidence</label>
+                    <comment>Provision a dedicated external directory and configure the deployment first.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+            </group>
+            <group id="network" translate="label" sortOrder="20" showInDefault="1">
+                <label>Network Metadata</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1">
+                    <label>Store network address</label>
+                    <comment>For supported web channels except rejected sign-ins. Trust only exact proxy IPs in deployment configuration.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="days" translate="label comment" type="text" sortOrder="20" showInDefault="1">
+                    <label>Address lifetime in days</label>
+                    <comment>1 to 365. Set at capture. Network addresses expire even on held events.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                </field>
+            </group>
+            <group id="retention" translate="label" sortOrder="30" showInDefault="1">
+                <label>Activity Retention</label>
+                <field id="enabled" translate="label comment" type="select" sortOrder="10" showInDefault="1">
+                    <label>Automatically delete eligible events</label>
+                    <comment>Check the preview in Activity Health and Coverage first. All intervals are UTC days from capture.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="auth_days" translate="label comment" type="text" sortOrder="20" showInDefault="1">
+                    <label>Authentication and sessions</label>
+                    <comment>1 to 3650 days.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="catalog_days" translate="label comment" type="text" sortOrder="30" showInDefault="1">
+                    <label>Products, categories and inventory</label>
+                    <comment>1 to 3650 days.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="config_days" translate="label comment" type="text" sortOrder="40" showInDefault="1">
+                    <label>Configuration</label>
+                    <comment>1 to 3650 days.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="business_days" translate="label comment" type="text" sortOrder="50" showInDefault="1">
+                    <label>Other records and operations</label>
+                    <comment>1 to 3650 days.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="governance_days" translate="label comment" type="text" sortOrder="60" showInDefault="1">
+                    <label>Access, reviews and policies</label>
+                    <comment>1 to 3650 days.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                </field>
+                <field id="legacy_days" translate="label comment" type="text" sortOrder="70" showInDefault="1">
+                    <label>Events from earlier versions</label>
+                    <comment>1 to 3650 days.</comment>
+                    <backend_model>KramKit\AdminActivityLog\Model\PolicyValue</backend_model>
+                    <validate>required-entry validate-digits validate-greater-than-zero</validate>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

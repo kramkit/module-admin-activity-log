@@ -1,0 +1,17 @@
+# Product price impact
+
+Open an Activity Event with a successful product change to **Regular price** or **Special price**, then choose **Check Website Prices**. The page requires **View Admin Activity Log** and Magento's **Products** permission. It opens from one event ID and reads the product and storage scope from the journal.
+
+- **Recorded Price Transition** preserves the event timestamp, SKU, scope, recorded currency, and before and after values. A missing row, stored NULL, an empty value, and zero are shown separately.
+- **Current Stored Prices and Inheritance** shows Default and the store views of the product's currently assigned websites. It also includes the captured store view if it still exists. For website pricing, a missing store row uses Default when available. A physical store row can contain NULL and still be the source. Global pricing uses Default. Store values are raw decimals and source amounts carry the source scope's context.
+- **Current Website Price Index for Guests** reads the live index row for each current website and customer group 0. Magento's dimension configuration determines the active index table. The table shows the website's base currency, current default store view, indexed regular and final prices, and the index check. The check reports an unavailable table, missing row, invalid or busy index, pending scheduled changes, and any detected mismatch with the current default store, regular price source, or the store date for a saved special price.
+
+The current-catalog report supports simple and virtual products. Historical transitions stay visible for deleted products and other types. A missing guest row can occur for a disabled product, incomplete indexing, or a website without a usable default store. The price index is a current snapshot. Catalog rules, promotions, currency conversion, dates, tax, selected options, cart conditions, inventory, and storefront or checkout context can affect what shoppers see.
+
+## Acceptance checks
+
+1. Use two assigned websites with different base currencies and two store views on one website. With website pricing, change a simple product's regular price and special price in one website. Verify the recorded values and scope, each current store row, and the source used for inherited values. Compare group 0 regular and final prices and currency against Magento's active index for each website.
+2. Remove an override using **Use Default Value**. Verify the recorded missing row and the current inherited Default source. Change a stored price again and reopen the first event to confirm its recorded transition is preserved while the current values advance. Switch to global scope and verify Default is used.
+3. Use scheduled indexing with changes waiting, then refresh after indexing. Verify the potentially stale indicator and the subsequent current index values. Disable the product and reindex to verify the missing guest row. Repeat with a dimensioned product price index where supported by the fixture.
+4. Open a deleted product's price event and an unsupported product type's price event. Verify the recorded transition remains visible and the current report explains the limit. Verify no index prices appear for either case.
+5. Open the direct Admin GET action as an administrator with both permissions, then with each permission missing in turn. Verify unauthorized requests cannot access the report. Test an absent event, malformed ID, and a valid event without price evidence. Confirm the action exposes no update or reindex control.

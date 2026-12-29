@@ -1,0 +1,82 @@
+<?php
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\Finding\Summary $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$case = $block->getData('case');
+$id = (int) $case['finding_id'];
+$personal = (bool) $block->getData('personal');
+?>
+<p>
+    <a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/finding/index')) ?>">
+        <?= $escaper->escapeHtml(__('Back to Findings')) ?>
+    </a>
+</p>
+<h2><?= $escaper->escapeHtml($block->ruleLabel($case['rule_code'])) ?></h2>
+<p><?= $escaper->escapeHtml($block->explanation($case['rule_code'])) ?></p>
+<dl>
+    <dt><?= $escaper->escapeHtml(__('Window Start (UTC)')) ?></dt>
+    <dd><?= $escaper->escapeHtml($case['window_start']) ?></dd>
+    <dt><?= $escaper->escapeHtml(__('Window End (UTC)')) ?></dt>
+    <dd><?= $escaper->escapeHtml($case['window_end']) ?></dd>
+    <dt><?= $escaper->escapeHtml(__('Status')) ?></dt>
+    <dd>
+        <?= $escaper->escapeHtml($case['resolved_at'] === null
+            ? __('Open')
+            : __('Resolved at %1 UTC', $case['resolved_at'])) ?>
+    </dd>
+</dl>
+<h2><?= $escaper->escapeHtml(__('Supporting Events')) ?></h2>
+<div class="kramkit-activity-scroll" tabindex="0" role="region"
+     aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+    <table class="data-grid">
+        <thead>
+            <tr>
+                <th scope="col"><?= $escaper->escapeHtml(__('Event')) ?></th>
+                <th scope="col"><?= $escaper->escapeHtml(__('Event Time (UTC)')) ?></th>
+                <?php if ($personal): ?>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Admin Username')) ?></th>
+                <?php endif; ?>
+                <th scope="col"><?= $escaper->escapeHtml(__('Outcome')) ?></th>
+                <th scope="col"><?= $escaper->escapeHtml(__('Target')) ?></th>
+                <th scope="col"><?= $escaper->escapeHtml(__('Storage Scope')) ?></th>
+            </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($block->getData('events') as $event): ?>
+            <tr>
+                <?php if ($event['event_id'] === null): ?>
+                    <td><?= $escaper->escapeHtml(__('#%1 • Unavailable', $event['reference_event_id'])) ?></td>
+                    <td colspan="<?= $escaper->escapeHtmlAttr($personal ? 5 : 4) ?>"><?= $escaper->escapeHtml(__('The journal entry is unavailable.')) ?></td>
+                <?php else: ?>
+                    <?php $eventUrl = $block->getUrl('kramkit_adminactivity/event/view', ['event_id' => $event['event_id']]); ?>
+                    <td>
+                        <a href="<?= $escaper->escapeUrl($eventUrl) ?>">
+                            <?= $escaper->escapeHtml(__('#%1 %2', $event['event_id'], $block->eventLabel($event['event_type']))) ?>
+                        </a>
+                    </td>
+                    <td><?= $escaper->escapeHtml($event['occurred_at']) ?></td>
+                    <?php if ($personal): ?>
+                        <td><?= $escaper->escapeHtml($event['actor_name'] ?? '—') ?></td>
+                    <?php endif; ?>
+                    <td><?= $escaper->escapeHtml($event['outcome']) ?></td>
+                    <td><?= $escaper->escapeHtml(trim(($event['entity_type'] ?? '') . ' ' . ($event['entity_id'] ?? ''))) ?></td>
+                    <td><?= $escaper->escapeHtml($event['scope'] ?? '—') ?></td>
+                <?php endif; ?>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>
+<?php if ($block->getData('export')): ?>
+    <p>
+        <a class="action-secondary" href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/export/index', ['finding_id' => $id])) ?>">
+            <?= $escaper->escapeHtml(__('Export Case')) ?>
+        </a>
+    </p>
+<?php endif; ?>
+<?php if ($case['resolved_at'] === null): ?>
+    <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/finding/resolve')) ?>">
+        <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+        <input type="hidden" name="finding_id" value="<?= $escaper->escapeHtmlAttr($id) ?>">
+        <button type="submit" class="action-secondary"><?= $escaper->escapeHtml(__('Resolve Case')) ?></button>
+    </form>
+<?php endif; ?>

@@ -1,0 +1,221 @@
+<?php
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\Health $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$snapshot = $block->getSnapshot();
+?>
+<div class="page-main-actions">
+    <nav class="page-actions" aria-label="<?= $escaper->escapeHtmlAttr(__('Activity Log pages')) ?>">
+        <?php foreach ($block->getNavigation() as [$label, $url]): ?>
+            <a class="action-default scalable" href="<?= $escaper->escapeUrl($url) ?>">
+                <?= $escaper->escapeHtml($label) ?>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+</div>
+
+<?php if ($snapshot === null): ?>
+    <div class="message message-error">
+        <?= $escaper->escapeHtml(__('Live health information is unavailable. Check the Magento application log.')) ?>
+    </div>
+<?php else: ?>
+    <section class="admin__page-section" aria-labelledby="activity-health-status">
+        <div class="admin__page-section-title">
+            <h2 class="title" id="activity-health-status"><?= $escaper->escapeHtml(__('Journal Status')) ?></h2>
+        </div>
+        <table class="admin__table-secondary">
+            <tbody>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Latest Recorded Event (UTC)')) ?></th>
+                    <td>
+                        <?php if ($snapshot['last_event']): ?>
+                            <?php $event = $snapshot['last_event']; ?>
+                            <a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/view', [
+                                'event_id' => (int) $event['event_id'],
+                            ])) ?>">
+                                <?= $escaper->escapeHtml(__('#%1 recorded at %2', $event['event_id'], $event['occurred_at'])) ?>
+                            </a>
+                        <?php else: ?>
+                            <?= $escaper->escapeHtml(__('No events recorded yet')) ?>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Detection')) ?></th>
+                    <td><?= $escaper->escapeHtml($snapshot['detection']
+                        ? __('Enabled. %1 pending evaluation.', $snapshot['pending_detection'])
+                        : __('Disabled. %1 pending evaluation.', $snapshot['pending_detection'])) ?></td>
+                </tr>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Oldest Pending Detection Event')) ?></th>
+                    <td><?= $escaper->escapeHtml($block->queueAgeLabel(
+                        $snapshot['pending_detection'],
+                        $snapshot['oldest_pending_detection_at'],
+                        $snapshot['oldest_pending_detection_age_seconds']
+                    )) ?></td>
+                </tr>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Evidence Forwarding')) ?></th>
+                    <td><?= $escaper->escapeHtml($snapshot['forwarding']
+                        ? __('Enabled. %1 pending delivery.', $snapshot['pending_delivery'])
+                        : __('Disabled. %1 pending delivery.', $snapshot['pending_delivery'])) ?></td>
+                </tr>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Oldest Pending Delivery Event')) ?></th>
+                    <td><?= $escaper->escapeHtml($block->queueAgeLabel(
+                        $snapshot['pending_delivery'],
+                        $snapshot['oldest_pending_delivery_at'],
+                        $snapshot['oldest_pending_delivery_age_seconds']
+                    )) ?></td>
+                </tr>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml(__('Automatic Event Removal')) ?></th>
+                    <td><?= $escaper->escapeHtml($snapshot['deletion_enabled'] ? __('Enabled') : __('Disabled')) ?></td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="admin__page-section" aria-labelledby="activity-health-diagnostics">
+        <div class="admin__page-section-title">
+            <h2 class="title" id="activity-health-diagnostics"><?= $escaper->escapeHtml(__('Capture Diagnostics')) ?></h2>
+        </div>
+        <?php if (!$snapshot['diagnostics']): ?>
+            <p><?= $escaper->escapeHtml(__('The journal has recorded no capture diagnostics.')) ?></p>
+        <?php else: ?>
+            <div class="kramkit-activity-scroll" tabindex="0" role="region"
+                 aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+                <table class="data-grid">
+                    <thead><tr>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Metric')) ?></th>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Count')) ?></th>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Last Seen (UTC)')) ?></th>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($snapshot['diagnostics'] as $item): ?>
+                        <tr>
+                            <th scope="row"><?= $escaper->escapeHtml($block->metricLabel($item['metric'])) ?></th>
+                            <td><?= $escaper->escapeHtml($item['incidents']) ?></td>
+                            <td><?= $escaper->escapeHtml($item['last_seen']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+
+    <section class="admin__page-section" aria-labelledby="activity-health-heartbeats">
+        <div class="admin__page-section-title">
+            <h2 class="title" id="activity-health-heartbeats">
+                <?= $escaper->escapeHtml(__('Scheduled Worker Heartbeats')) ?>
+            </h2>
+        </div>
+        <div class="kramkit-activity-scroll" tabindex="0" role="region"
+             aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+            <table class="data-grid">
+                <thead><tr>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Scheduled Job')) ?></th>
+                    <th class="data-grid-th" scope="col">
+                        <?= $escaper->escapeHtml(__('Last Successful Completion (UTC)')) ?>
+                    </th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Heartbeat Status')) ?></th>
+                </tr></thead>
+                <tbody>
+                <?php foreach ($snapshot['worker_heartbeats'] as $job => $heartbeat): ?>
+                    <tr>
+                        <th scope="row"><?= $escaper->escapeHtml($block->scheduledJobLabel($job)) ?></th>
+                        <td><?= $escaper->escapeHtml($heartbeat['last_success_at'] ?? __('Unavailable')) ?></td>
+                        <td><?= $escaper->escapeHtml($block->heartbeatStatusLabel($heartbeat['status'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <?php if ($snapshot['workers']): ?>
+        <section class="admin__page-section" aria-labelledby="activity-health-workers">
+            <div class="admin__page-section-title">
+                <h2 class="title" id="activity-health-workers"><?= $escaper->escapeHtml(__('Worker Status')) ?></h2>
+            </div>
+            <div class="kramkit-activity-scroll" tabindex="0" role="region"
+                 aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+                <table class="data-grid">
+                    <thead><tr>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Worker')) ?></th>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Status')) ?></th>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Updated At (UTC)')) ?></th>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Delivered Sequence')) ?></th>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Verified Sequence')) ?></th>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($snapshot['workers'] as $worker): ?>
+                        <tr>
+                            <th scope="row"><?= $escaper->escapeHtml($worker['worker']) ?></th>
+                            <td><?= $escaper->escapeHtml($worker['status']) ?></td>
+                            <td><?= $escaper->escapeHtml($worker['updated_at']) ?></td>
+                            <td><?= $escaper->escapeHtml($worker['delivered_sequence'] ?? __('Unavailable')) ?></td>
+                            <td><?= $escaper->escapeHtml($worker['verified_sequence'] ?? __('Unavailable')) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    <?php endif; ?>
+
+    <section class="admin__page-section" aria-labelledby="activity-health-retention">
+        <div class="admin__page-section-title">
+            <h2 class="title" id="activity-health-retention"><?= $escaper->escapeHtml(__('Next Retention Batch')) ?></h2>
+        </div>
+        <p><?= $escaper->escapeHtml(__('The preview shows the next batch for each group. Event removal excludes held and otherwise protected events. Network metadata expires on its own schedule.')) ?></p>
+        <div class="kramkit-activity-scroll" tabindex="0" role="region"
+             aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+            <table class="data-grid">
+                <thead><tr>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Group')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Cutoff (UTC)')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Eligible in Next Batch')) ?></th>
+                </tr></thead>
+                <tbody>
+                <?php foreach ($snapshot['retention'] as $group => $preview): ?>
+                    <tr>
+                        <th scope="row"><?= $escaper->escapeHtml($group) ?></th>
+                        <td><?= $escaper->escapeHtml($preview['cutoff'] === 'invalid'
+                            ? __('Invalid policy') : $preview['cutoff']) ?></td>
+                        <td><?= $escaper->escapeHtml($preview['eligible']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+<?php endif; ?>
+
+<section class="admin__page-section" aria-labelledby="activity-health-coverage">
+    <div class="admin__page-section-title">
+        <h2 class="title" id="activity-health-coverage"><?= $escaper->escapeHtml(__('Capture Coverage')) ?></h2>
+    </div>
+    <p><?= $escaper->escapeHtml(__('Stored changes describe values written to supported records. An observed attempt describes activity at the stated Magento entry point.')) ?></p>
+    <div class="kramkit-activity-scroll" tabindex="0" role="region"
+         aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+        <table class="data-grid">
+            <thead><tr>
+                <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Activity')) ?></th>
+                <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Evidence')) ?></th>
+                <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Capture Point')) ?></th>
+                <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Coverage Limits')) ?></th>
+            </tr></thead>
+            <tbody>
+            <?php foreach ($block->getCoverage() as [$activity, $evidence, $point, $boundary]): ?>
+                <tr>
+                    <th scope="row"><?= $escaper->escapeHtml($activity) ?></th>
+                    <td><?= $escaper->escapeHtml($evidence) ?></td>
+                    <td><?= $escaper->escapeHtml($point) ?></td>
+                    <td><?= $escaper->escapeHtml($boundary) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>

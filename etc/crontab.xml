@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
+    <group id="default">
+        <job name="kramkit_activity_detect" instance="KramKit\AdminActivityLog\Cron\Evidence\Detect" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
+        <job name="kramkit_activity_forward" instance="KramKit\AdminActivityLog\Cron\Evidence\Forward" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
+        <job name="kramkit_activity_verify" instance="KramKit\AdminActivityLog\Cron\Evidence\Verify" method="execute">
+            <schedule>*/5 * * * *</schedule>
+        </job>
+        <job name="kramkit_activity_prune" instance="KramKit\AdminActivityLog\Cron\Prune" method="execute">
+            <schedule>*/15 * * * *</schedule>
+        </job>
+    </group>
+</config>

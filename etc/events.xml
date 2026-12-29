@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <event name="catalog_product_save_before">
+        <observer name="kramkit_activity_changes" instance="KramKit\AdminActivityLog\Observer\RecordChanges"/>
+    </event>
+    <event name="catalog_product_save_after">
+        <observer name="kramkit_activity_changes" instance="KramKit\AdminActivityLog\Observer\RecordChanges"/>
+    </event>
+    <event name="catalog_product_delete_before">
+        <observer name="kramkit_activity_changes" instance="KramKit\AdminActivityLog\Observer\RecordChanges"/>
+    </event>
+    <event name="catalog_product_delete_after">
+        <observer name="kramkit_activity_changes" instance="KramKit\AdminActivityLog\Observer\RecordChanges"/>
+    </event>
+    <event name="config_data_save_before">
+        <observer name="kramkit_activity_changes" instance="KramKit\AdminActivityLog\Observer\RecordChanges"/>
+    </event>
+    <event name="config_data_save_after">
+        <observer name="kramkit_activity_changes" instance="KramKit\AdminActivityLog\Observer\RecordChanges"/>
+    </event>
+    <event name="config_data_delete_before">
+        <observer name="kramkit_activity_changes" instance="KramKit\AdminActivityLog\Observer\RecordChanges"/>
+    </event>
+    <event name="config_data_delete_after">
+        <observer name="kramkit_activity_changes" instance="KramKit\AdminActivityLog\Observer\RecordChanges"/>
+    </event>
+    <event name="model_save_before">
+        <observer name="kramkit_activity_model_save_before" instance="KramKit\AdminActivityLog\Observer\Capture\RecordEntity"/>
+    </event>
+    <event name="model_save_after">
+        <observer name="kramkit_activity_model_save_after" instance="KramKit\AdminActivityLog\Observer\Capture\RecordEntity"/>
+    </event>
+    <event name="model_delete_before">
+        <observer name="kramkit_activity_model_delete_before" instance="KramKit\AdminActivityLog\Observer\Capture\RecordEntity"/>
+    </event>
+    <event name="model_delete_after">
+        <observer name="kramkit_activity_model_delete_after" instance="KramKit\AdminActivityLog\Observer\Capture\RecordEntity"/>
+    </event>
+    <event name="catalog_product_import_bunch_save_after">
+        <observer name="kramkit_activity_catalog_product_import_bunch_save_after" instance="KramKit\AdminActivityLog\Observer\Capture\RecordImportBunch"/>
+    </event>
+    <event name="catalog_product_import_bunch_delete_after">
+        <observer name="kramkit_activity_catalog_product_import_bunch_delete_after" instance="KramKit\AdminActivityLog\Observer\Capture\RecordImportBunch"/>
+    </event>
+</config>

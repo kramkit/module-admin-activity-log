@@ -1,0 +1,204 @@
+<?php
+use KramKit\AdminActivityLog\Model\EventType;
+use KramKit\AdminActivityLog\Model\Investigation\Timeline;
+use KramKit\AdminActivityLog\Model\Investigation\TimelineFilters;
+
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\InvestigationTimeline $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$sourceId = (int) $block->getData('source_id');
+$mode = $block->getData('mode');
+$timeline = $block->getData('timeline');
+$filters = $block->getData('filters');
+$field = $filters['changed_field'] ?? null;
+$filterUrl = $block->timelineUrl($mode, includeFilters: false);
+?>
+<nav class="page-main-actions" aria-label="<?= $escaper->escapeHtmlAttr(__('Investigation views')) ?>">
+    <div class="page-actions">
+        <a class="action-default scalable back" href="<?= $escaper->escapeUrl($block->eventUrl($sourceId)) ?>">
+            <?= $escaper->escapeHtml(__('Back to Event #%1', $sourceId)) ?>
+        </a>
+        <?php if ($mode === Timeline::REQUEST && $block->getData('can_show_record')): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($block->timelineUrl(Timeline::RECORD)) ?>">
+                <?= $escaper->escapeHtml(__('Open Record and Scope History')) ?>
+            </a>
+        <?php elseif ($mode === Timeline::RECORD && $block->getData('can_show_request')): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($block->timelineUrl(Timeline::REQUEST)) ?>">
+                <?= $escaper->escapeHtml(__('Open Request Timeline')) ?>
+            </a>
+        <?php endif; ?>
+    </div>
+</nav>
+<section class="admin__page-section" aria-labelledby="kramkit-timeline-title">
+    <div class="admin__page-section-title">
+        <h2 class="title" id="kramkit-timeline-title">
+            <?= $escaper->escapeHtml($mode === Timeline::RECORD
+                ? __('Events for the Same Record and Scope')
+                : __('Events in the Same Request')) ?>
+        </h2>
+    </div>
+    <form action="<?= $escaper->escapeUrl($filterUrl) ?>" method="get" aria-labelledby="kramkit-filter-title">
+        <fieldset class="kramkit-filter-panel">
+            <legend class="kramkit-filter-heading" id="kramkit-filter-title">
+                <?= $escaper->escapeHtml(__('Timeline Filters')) ?>
+            </legend>
+            <div class="kramkit-timeline-filters">
+                <div class="kramkit-filter-field">
+                    <label for="kramkit-timeline-field">
+                        <?= $escaper->escapeHtml(__('Exact Changed Field Name')) ?>
+                    </label>
+                    <div class="kramkit-filter-value">
+                        <input type="text" class="admin__control-text" name="changed_field" id="kramkit-timeline-field"
+                               maxlength="<?= (int) TimelineFilters::FIELD_MAX_LENGTH ?>"
+                               value="<?= $escaper->escapeHtmlAttr($filters['changed_field'] ?? '') ?>">
+                    </div>
+                </div>
+                <div class="kramkit-filter-field">
+                    <label for="kramkit-timeline-actor">
+                        <?= $escaper->escapeHtml(__('Numeric Admin ID')) ?>
+                    </label>
+                    <div class="kramkit-filter-value">
+                        <input type="text" class="admin__control-text" name="actor_id" id="kramkit-timeline-actor"
+                               maxlength="10" inputmode="numeric" pattern="[1-9][0-9]{0,9}"
+                               value="<?= $escaper->escapeHtmlAttr($filters['actor_id'] ?? '') ?>">
+                    </div>
+                </div>
+                <div class="kramkit-filter-field">
+                    <label for="kramkit-timeline-channel">
+                        <?= $escaper->escapeHtml(__('Channel')) ?>
+                    </label>
+                    <div class="kramkit-filter-value">
+                        <select class="admin__control-select" name="channel" id="kramkit-timeline-channel">
+                            <option value=""><?= $escaper->escapeHtml(__('All Channels')) ?></option>
+                            <?php foreach (TimelineFilters::CHANNELS as $channel): ?>
+                                <option value="<?= $escaper->escapeHtmlAttr($channel) ?>"
+                                    <?= ($filters['channel'] ?? '') === $channel ? 'selected' : '' ?>>
+                                    <?= $escaper->escapeHtml($channel) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <?php foreach (['from_utc' => __('From (UTC)'), 'to_utc' => __('Through (UTC)')] as $key => $label): ?>
+                    <div class="kramkit-filter-field">
+                        <label for="kramkit-timeline-<?= $escaper->escapeHtmlAttr($key) ?>">
+                            <?= $escaper->escapeHtml($label) ?>
+                        </label>
+                        <div class="kramkit-filter-value">
+                            <input type="datetime-local" class="admin__control-text" step="1"
+                                   name="<?= $escaper->escapeHtmlAttr($key) ?>"
+                                   id="kramkit-timeline-<?= $escaper->escapeHtmlAttr($key) ?>"
+                                   value="<?= $escaper->escapeHtmlAttr(str_replace(' ', 'T', $filters[$key] ?? '')) ?>">
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <button type="submit" class="action-secondary"><?= $escaper->escapeHtml(__('Apply Filters')) ?></button>
+            <?php if ($filters): ?>
+                <a class="action-secondary" href="<?= $escaper->escapeUrl($filterUrl) ?>">
+                    <?= $escaper->escapeHtml(__('Clear Filters')) ?>
+                </a>
+            <?php endif; ?>
+        </fieldset>
+    </form>
+    <?php if ($filters): ?>
+        <p><?= $escaper->escapeHtml(__('Filters applied. Results must match every selected filter.')) ?></p>
+        <?php if (!$block->getData('is_cursor_page')
+            && !in_array($sourceId, array_map('intval', array_column($timeline['rows'], 'event_id')), true)): ?>
+            <p><?= $escaper->escapeHtml(__('Source event #%1 is outside the displayed results.', $sourceId)) ?></p>
+        <?php endif; ?>
+    <?php endif; ?>
+    <?php if ($timeline['rows']): ?>
+        <p><?= $escaper->escapeHtml(__('Events are ordered by descending event ID. Times are UTC.')) ?></p>
+        <div class="kramkit-activity-scroll" tabindex="0" role="region"
+             aria-labelledby="kramkit-timeline-title">
+            <table class="data-grid kramkit-timeline">
+                <thead>
+                    <tr>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Event')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Occurred At (UTC)')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Actor')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Channel')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Record and Scope')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Outcome')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Parent Event')) ?></th>
+                        <?php if ($field !== null): ?>
+                            <th scope="col" class="data-grid-th">
+                                <?= $escaper->escapeHtml(__('Before (%1)', $field)) ?>
+                            </th>
+                            <th scope="col" class="data-grid-th">
+                                <?= $escaper->escapeHtml(__('After (%1)', $field)) ?>
+                            </th>
+                        <?php else: ?>
+                            <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Changed Fields')) ?></th>
+                        <?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($timeline['rows'] as $event): ?>
+                        <?php $eventId = (int) $event['event_id']; ?>
+                        <tr class="<?= $eventId === $sourceId ? 'kramkit-timeline-source' : '' ?>">
+                            <th scope="row">
+                                <a href="<?= $escaper->escapeUrl($block->eventUrl($eventId)) ?>">
+                                    <?= $escaper->escapeHtml(__('#%1 %2', $eventId, EventType::label($event['event_type']))) ?>
+                                </a>
+                                <?php if ($eventId === $sourceId): ?>
+                                    <br><strong><?= $escaper->escapeHtml(__('Source event')) ?></strong>
+                                <?php endif; ?>
+                            </th>
+                            <td><?= $escaper->escapeHtml($event['occurred_at']) ?></td>
+                            <td><?= $escaper->escapeHtml($block->actor($event)) ?></td>
+                            <td><?= $escaper->escapeHtml($event['channel'] ?? __('Unavailable')) ?></td>
+                            <td>
+                                <?= $escaper->escapeHtml($block->target($event, $timeline['canViewPersonal'])) ?>
+                                <br><?= $escaper->escapeHtml($event['scope'] ?? __('No scope recorded')) ?>
+                            </td>
+                            <td><?= $escaper->escapeHtml($event['outcome']) ?></td>
+                            <td>
+                                <?php if ($event['parent_event_id']): ?>
+                                    <a href="<?= $escaper->escapeUrl($block->eventUrl((int) $event['parent_event_id'])) ?>">
+                                        <?= $escaper->escapeHtml(__('Parent #%1', $event['parent_event_id'])) ?>
+                                    </a>
+                                <?php else: ?>
+                                    <?= $escaper->escapeHtml(__('None recorded')) ?>
+                                <?php endif; ?>
+                            </td>
+                            <?php if ($field !== null): ?>
+                                <td><?= $escaper->escapeHtml($event['before'] ?? __('Unavailable')) ?></td>
+                                <td><?= $escaper->escapeHtml($event['after'] ?? __('Unavailable')) ?></td>
+                            <?php else: ?>
+                                <td><?= $escaper->escapeHtml($event['changed_fields'] ?: __('None recorded')) ?></td>
+                            <?php endif; ?>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php else: ?>
+        <p><?= $escaper->escapeHtml($filters
+            ? __('No retained events match these filters on this page.')
+            : __('No retained events match this page.')) ?></p>
+    <?php endif; ?>
+    <nav aria-label="<?= $escaper->escapeHtmlAttr(__('Timeline pages')) ?>">
+        <?php if ($timeline['newer'] !== null): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($block->timelineUrl(
+                $mode,
+                $timeline['newer'],
+                Timeline::NEWER
+            )) ?>"><?= $escaper->escapeHtml(__('Newer Events')) ?></a>
+        <?php endif; ?>
+        <?php if ($block->getData('is_cursor_page')): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($block->timelineUrl($mode)) ?>">
+                <?= $escaper->escapeHtml($filters
+                    ? __('Return to Results Around Source')
+                    : __('Return to Source Event in Timeline')) ?>
+            </a>
+        <?php endif; ?>
+        <?php if ($timeline['older'] !== null): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($block->timelineUrl(
+                $mode,
+                $timeline['older'],
+                Timeline::OLDER
+            )) ?>"><?= $escaper->escapeHtml(__('Older Events')) ?></a>
+        <?php endif; ?>
+    </nav>
+</section>

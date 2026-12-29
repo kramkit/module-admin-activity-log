@@ -1,0 +1,218 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="kramkit_admin_activity_event" resource="default" engine="innodb" comment="Admin Activity Events">
+        <column xsi:type="bigint" name="event_id" unsigned="true" nullable="false" identity="true" comment="Event ID"/>
+        <column xsi:type="datetime" name="occurred_at" nullable="false" comment="UTC Event Time"/>
+        <column xsi:type="varchar" name="event_type" length="64" nullable="false" comment="Event Type"/>
+        <column xsi:type="varchar" name="outcome" length="16" nullable="false" comment="Event Outcome"/>
+        <column xsi:type="int" name="actor_id" unsigned="true" nullable="true" comment="Admin ID at Capture"/>
+        <column xsi:type="varchar" name="actor_name" length="128" nullable="true" comment="Admin Username at Capture"/>
+        <column xsi:type="varchar" name="entity_type" length="32" nullable="true" comment="Entity Type"/>
+        <column xsi:type="varchar" name="entity_id" length="255" nullable="true" comment="Entity ID or Configuration Path"/>
+        <column xsi:type="varchar" name="product_sku" length="64" nullable="true" comment="SKU at Capture"/>
+        <column xsi:type="varchar" name="scope" length="261" nullable="true" comment="Physical Storage Scope"/>
+        <column xsi:type="varchar" name="scope_label" length="128" nullable="true" comment="Scope Name at Capture"/>
+        <column xsi:type="varchar" name="base_currency" length="3" nullable="true" comment="Website Base Currency at Capture"/>
+        <column xsi:type="varchar" name="retention_group" length="16" nullable="false" default="legacy" comment="Retention Group"/>
+        <column xsi:type="boolean" name="detection_pending" nullable="false" default="0" comment="Pending Detection"/>
+        <column xsi:type="boolean" name="forwarding_pending" nullable="false" default="0" comment="Pending Evidence Forwarding"/>
+        <column xsi:type="text" name="pending_evidence" nullable="true" comment="Pending Redacted Evidence Projection"/>
+        <column xsi:type="varchar" name="pending_rule" length="32" nullable="true" comment="Pending Rule Code"/>
+        <column xsi:type="varchar" name="pending_bucket" length="64" nullable="true" comment="Pending Signal Group"/>
+        <column xsi:type="boolean" name="held" nullable="false" default="0" comment="Preserve History"/>
+        <column xsi:type="varchar" name="channel" length="32" nullable="true" comment="channel"/>
+        <column xsi:type="varchar" name="executor" length="128" nullable="true" comment="executor"/>
+        <column xsi:type="varchar" name="initiator" length="128" nullable="true" comment="initiator"/>
+        <column xsi:type="bigint" name="parent_event_id" unsigned="true" nullable="true" comment="parent event id"/>
+        <column xsi:type="bigint" name="config_revision" unsigned="true" nullable="true" comment="config revision"/>
+        <column xsi:type="bigint" name="config_revision_epoch" unsigned="true" nullable="true" comment="config revision epoch"/>
+        <column xsi:type="datetime" name="network_expires_at" nullable="true" comment="UTC Network Expiry"/>
+        <column xsi:type="varchar" name="network_address" length="45" nullable="true" comment="network address"/>
+        <column xsi:type="bigint" name="admin_session_ref" unsigned="true" nullable="true" comment="admin session ref"/>
+        <column xsi:type="varchar" name="prior_sku" length="64" nullable="true" comment="prior sku"/>
+        <column xsi:type="varchar" name="correlation_id" length="32" nullable="false" comment="Request Correlation ID"/>
+        <column xsi:type="varchar" name="changed_fields" length="512" nullable="true" comment="Changed Field Names"/>
+        <column xsi:type="text" name="changes" nullable="true" comment="Stored Field Differences"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="event_id"/>
+        </constraint>
+        <index referenceId="KRAMKIT_ACTIVITY_TIME_ID" indexType="btree">
+            <column name="occurred_at"/>
+            <column name="event_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_ACTOR_TIME" indexType="btree">
+            <column name="actor_id"/>
+            <column name="occurred_at"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_TARGET" indexType="btree">
+            <column name="entity_type"/>
+            <column name="entity_id"/>
+            <column name="scope"/>
+            <column name="event_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_REQUEST" indexType="btree">
+            <column name="correlation_id"/>
+            <column name="event_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_SKU" indexType="btree">
+            <column name="product_sku"/>
+            <column name="event_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_PRIOR_SKU" indexType="btree">
+            <column name="prior_sku"/>
+            <column name="event_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_PARENT" indexType="btree">
+            <column name="parent_event_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_DETECTION" indexType="btree">
+            <column name="detection_pending"/>
+            <column name="event_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_FORWARDING" indexType="btree">
+            <column name="forwarding_pending"/>
+            <column name="event_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_NETWORK" indexType="btree">
+            <column name="network_expires_at"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_GROUP" indexType="btree">
+            <column name="retention_group"/>
+            <column name="occurred_at"/>
+            <column name="event_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_EVENT" indexType="btree">
+            <column name="event_type"/>
+            <column name="occurred_at"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_SESSION" indexType="btree">
+            <column name="admin_session_ref"/>
+            <column name="event_id"/>
+        </index>
+    </table>
+    <table name="kramkit_admin_activity_health" resource="default" engine="innodb" comment="Audit Capture Diagnostics">
+        <column xsi:type="varchar" name="metric" length="64" nullable="false" comment="Diagnostic Code"/>
+        <column xsi:type="bigint" name="incidents" unsigned="true" nullable="false" default="0" comment="Incident Count"/>
+        <column xsi:type="datetime" name="last_seen" nullable="false" comment="Last Observed UTC"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="metric"/>
+        </constraint>
+    </table>
+    <table name="kramkit_admin_activity_signal" resource="default" engine="innodb" comment="Activity Detection Signals">
+        <column xsi:type="bigint" name="event_id" unsigned="true" nullable="false" comment="Event ID"/>
+        <column xsi:type="varchar" name="rule_code" length="32" nullable="false" comment="Rule Code"/>
+        <column xsi:type="varchar" name="bucket" length="64" nullable="false" comment="Signal Group"/>
+        <column xsi:type="datetime" name="occurred_at" nullable="false" comment="Signal UTC Time"/>
+        <column xsi:type="datetime" name="evaluated_at" nullable="true" comment="Evaluation UTC Time"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="event_id"/><column name="rule_code"/></constraint>
+        <index referenceId="KRAMKIT_ACTIVITY_SIGNAL_PENDING" indexType="btree"><column name="evaluated_at"/><column name="event_id"/></index>
+        <index referenceId="KRAMKIT_ACTIVITY_SIGNAL_GROUP" indexType="btree"><column name="rule_code"/><column name="bucket"/><column name="occurred_at"/><column name="event_id"/></index>
+    </table>
+    <table name="kramkit_admin_activity_finding" resource="default" engine="innodb" comment="Activity Findings">
+        <column xsi:type="bigint" name="finding_id" unsigned="true" nullable="false" identity="true" comment="Finding ID"/>
+        <column xsi:type="varchar" name="rule_code" length="32" nullable="false" comment="Rule Code"/>
+        <column xsi:type="varchar" name="bucket" length="64" nullable="false" comment="Signal Group"/>
+        <column xsi:type="bigint" name="trigger_event_id" unsigned="true" nullable="false" comment="Trigger Event ID"/>
+        <column xsi:type="datetime" name="window_start" nullable="false" comment="UTC Window Start"/>
+        <column xsi:type="datetime" name="window_end" nullable="false" comment="UTC Window End"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="UTC Opened Time"/>
+        <column xsi:type="datetime" name="resolved_at" nullable="true" comment="UTC Resolved Time"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="finding_id"/></constraint>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_ACTIVITY_FINDING_TRIGGER"><column name="rule_code"/><column name="trigger_event_id"/></constraint>
+        <index referenceId="KRAMKIT_ACTIVITY_FINDING_WINDOW" indexType="btree"><column name="rule_code"/><column name="bucket"/><column name="window_end"/></index>
+        <index referenceId="KRAMKIT_ACTIVITY_FINDING_RESOLVED" indexType="btree"><column name="resolved_at"/><column name="finding_id"/></index>
+    </table>
+    <table name="kramkit_admin_activity_finding_event" resource="default" engine="innodb" comment="Activity Finding Evidence">
+        <column xsi:type="bigint" name="finding_id" unsigned="true" nullable="false" comment="Finding ID"/>
+        <column xsi:type="bigint" name="event_id" unsigned="true" nullable="false" comment="Event ID"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="finding_id"/><column name="event_id"/></constraint>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_ACTIVITY_FEV_FINDING" table="kramkit_admin_activity_finding_event" column="finding_id" referenceTable="kramkit_admin_activity_finding" referenceColumn="finding_id" onDelete="CASCADE"/>
+        <index referenceId="KRAMKIT_ACTIVITY_FEV_EVENT" indexType="btree"><column name="event_id"/></index>
+    </table>
+    <table name="kramkit_admin_activity_notice" resource="default" engine="innodb" comment="Activity Finding Notifications">
+        <column xsi:type="bigint" name="finding_id" unsigned="true" nullable="false" comment="Finding ID"/>
+        <column xsi:type="int" name="recipient_id" unsigned="true" nullable="false" comment="Recipient Admin ID"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="UTC Queued Time"/>
+        <column xsi:type="datetime" name="delivered_at" nullable="true" comment="UTC Delivered Time"/>
+        <column xsi:type="datetime" name="read_at" nullable="true" comment="UTC Read Time"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="finding_id"/><column name="recipient_id"/></constraint>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_ACTIVITY_NOTICE_FINDING" table="kramkit_admin_activity_notice" column="finding_id" referenceTable="kramkit_admin_activity_finding" referenceColumn="finding_id" onDelete="CASCADE"/>
+        <index referenceId="KRAMKIT_ACTIVITY_NOTICE_PENDING" indexType="btree"><column name="delivered_at"/><column name="recipient_id"/><column name="created_at"/></index>
+        <index referenceId="KRAMKIT_ACTIVITY_NOTICE_UNREAD" indexType="btree">
+            <column name="recipient_id"/>
+            <column name="read_at"/>
+            <column name="delivered_at"/>
+            <column name="finding_id"/>
+        </index>
+        <index referenceId="KRAMKIT_ACTIVITY_NOTICE_RATE" indexType="btree"><column name="recipient_id"/><column name="delivered_at"/></index>
+    </table>
+    <table name="kramkit_admin_activity_outbox" resource="default" engine="innodb" comment="Activity Evidence Outbox">
+        <column xsi:type="bigint" name="event_id" unsigned="true" nullable="false" comment="Event ID"/>
+        <column xsi:type="text" name="body" nullable="false" comment="Redacted Evidence Payload"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="event_id"/></constraint>
+    </table>
+    <table name="kramkit_admin_activity_evidence_state" resource="default" engine="innodb" comment="Activity Evidence Worker State">
+        <column xsi:type="varchar" name="worker" length="16" nullable="false" comment="Worker ID"/>
+        <column xsi:type="varchar" name="sink_id" length="64" nullable="true" comment="Independent Sink ID"/>
+        <column xsi:type="bigint" name="delivered_sequence" unsigned="true" nullable="false" default="0" comment="Acknowledged Sequence"/>
+        <column xsi:type="varchar" name="delivered_digest" length="64" nullable="true" comment="Acknowledged Digest"/>
+        <column xsi:type="bigint" name="verified_sequence" unsigned="true" nullable="false" default="0" comment="Last Checked Sequence"/>
+        <column xsi:type="bigint" name="verify_target" unsigned="true" nullable="false" default="0" comment="Current Verification Target"/>
+        <column xsi:type="varchar" name="verify_target_digest" length="64" nullable="true" comment="Verification Target Digest"/>
+        <column xsi:type="varchar" name="verified_digest" length="64" nullable="true" comment="Last Checked Digest"/>
+        <column xsi:type="varchar" name="status" length="32" nullable="true" comment="Sanitized Worker State"/>
+        <column xsi:type="datetime" name="updated_at" nullable="true" comment="UTC Status Time"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY"><column name="worker"/></constraint>
+    </table>
+    <table name="kramkit_admin_activity_correction" resource="default" engine="innodb" comment="Reviewed Activity Corrections">
+        <column xsi:type="bigint" name="plan_id" unsigned="true" nullable="false" identity="true" comment="Plan ID"/>
+        <column xsi:type="bigint" name="source_event_id" unsigned="true" nullable="false" comment="Source Event ID"/>
+        <column xsi:type="int" name="requester_id" unsigned="true" nullable="false" comment="Requesting Admin ID"/>
+        <column xsi:type="int" name="approver_id" unsigned="true" nullable="true" comment="Approving Admin ID"/>
+        <column xsi:type="bigint" name="receipt_event_id" unsigned="true" nullable="true" comment="Applied Event ID"/>
+        <column xsi:type="bigint" name="expected_revision" unsigned="true" nullable="false" comment="Reviewed Configuration Revision"/>
+        <column xsi:type="varchar" name="reason_code" length="32" nullable="false" comment="Allowlisted Correction Reason"/>
+        <column xsi:type="varchar" name="status" length="16" nullable="false" comment="Correction Status"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="UTC Creation Time"/>
+        <column xsi:type="datetime" name="expires_at" nullable="false" comment="UTC Expiry Time"/>
+        <column xsi:type="datetime" name="resolved_at" nullable="true" comment="UTC Resolution Time"/>
+        <column xsi:type="text" name="review" nullable="false" comment="Typed Review Snapshot"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="plan_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_ACTIVITY_CORRECTION_SOURCE_EVENT"
+                    table="kramkit_admin_activity_correction" column="source_event_id"
+                    referenceTable="kramkit_admin_activity_event" referenceColumn="event_id" onDelete="NO ACTION"/>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_ACTIVITY_CORRECTION_RECEIPT_EVENT"
+                    table="kramkit_admin_activity_correction" column="receipt_event_id"
+                    referenceTable="kramkit_admin_activity_event" referenceColumn="event_id" onDelete="NO ACTION"/>
+        <index referenceId="KRAMKIT_CORRECTION_SOURCE_STATUS" indexType="btree">
+            <column name="source_event_id"/>
+            <column name="status"/>
+        </index>
+        <index referenceId="KRAMKIT_CORRECTION_RECEIPT" indexType="btree">
+            <column name="receipt_event_id"/>
+        </index>
+    </table>
+    <table name="kramkit_admin_activity_config_revision" resource="default" engine="innodb"
+           comment="Guarded Flat Rate Configuration Revisions">
+        <column xsi:type="varchar" name="scope" length="8" nullable="false" comment="Physical Scope or Guard Marker"/>
+        <column xsi:type="int" name="scope_id" unsigned="true" nullable="false" comment="Physical Scope ID"/>
+        <column xsi:type="bigint" name="revision" unsigned="true" nullable="false" comment="Monotonic Revision"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="scope"/>
+            <column name="scope_id"/>
+        </constraint>
+    </table>
+    <table name="kramkit_admin_activity_threshold_revision" resource="default" engine="innodb"
+           comment="Guarded Free Shipping Threshold Revisions">
+        <column xsi:type="varchar" name="scope" length="8" nullable="false" comment="Physical Scope or Guard Marker"/>
+        <column xsi:type="int" name="scope_id" unsigned="true" nullable="false" comment="Physical Scope ID"/>
+        <column xsi:type="bigint" name="revision" unsigned="true" nullable="false" comment="Monotonic Revision"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="scope"/>
+            <column name="scope_id"/>
+        </constraint>
+    </table>
+</schema>

@@ -1,0 +1,54 @@
+<?php
+/** @var \Magento\Backend\Block\Template $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$rows = $block->getData('pending');
+$hasMore = count($rows) > 50;
+if ($hasMore) {
+    array_pop($rows);
+}
+?>
+<?php if ($rows): ?>
+    <div class="kramkit-activity-scroll" tabindex="0" role="region"
+         aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+        <table class="data-grid">
+            <thead>
+                <tr>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Plan ID')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Source Event ID')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Website')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Configuration Path')) ?></th>
+                    <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml(__('Expires (UTC)')) ?></th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($rows as $row): ?>
+                <tr>
+                    <td>
+                        <a href="<?= $escaper->escapeUrl($block->getUrl(
+                            'kramkit_adminactivity/correction/view',
+                            ['id' => (int) $row['plan_id']]
+                        )) ?>"><?= $escaper->escapeHtml($row['plan_id']) ?></a>
+                    </td>
+                    <td><?= $escaper->escapeHtml($row['source_event_id']) ?></td>
+                    <td><?= $escaper->escapeHtml($row['website_code']) ?></td>
+                    <td><?= $escaper->escapeHtml($row['path']) ?></td>
+                    <td><?= $escaper->escapeHtml($row['expires_at']) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php else: ?>
+    <p><?= $escaper->escapeHtml(__('No pending correction plans on this page.')) ?></p>
+<?php endif; ?>
+<?php if ($block->getRequest()->getParam('before')): ?>
+    <a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/correction/index')) ?>">
+        <?= $escaper->escapeHtml(__('First page')) ?>
+    </a>
+<?php endif; ?>
+<?php if ($hasMore): ?>
+    <a href="<?= $escaper->escapeUrl($block->getUrl(
+        'kramkit_adminactivity/correction/index',
+        ['before' => (int) end($rows)['plan_id']]
+    )) ?>"><?= $escaper->escapeHtml(__('Next page')) ?></a>
+<?php endif; ?>

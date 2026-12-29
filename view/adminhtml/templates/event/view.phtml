@@ -1,0 +1,191 @@
+<?php
+use KramKit\AdminActivityLog\Model\EventType;
+use KramKit\AdminActivityLog\Model\Investigation\Timeline;
+
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\EventDetails $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$event = $block->getData('event');
+$recordUrl = $block->recordUrl();
+$changes = $block->getChanges();
+$relatedEvents = $block->getData('related_events');
+$history = $block->getData('history');
+?>
+<div class="page-main-actions">
+    <div class="page-actions">
+        <a class="action-default scalable back"
+           href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/index')) ?>">
+            <?= $escaper->escapeHtml(__('Back to Activity Log')) ?>
+        </a>
+        <?php if ($block->getData('can_check_price')): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/impact',
+                ['event_id' => (int) $event['event_id']])) ?>"><?= $escaper->escapeHtml(__('Check Website Prices')) ?></a>
+        <?php endif; ?>
+        <?php if ($recordUrl): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($recordUrl) ?>"><?= $escaper->escapeHtml(__('Open Record')) ?></a>
+        <?php endif; ?>
+        <?php if ($event['parent_event_id']): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/view',
+                ['event_id' => (int) $event['parent_event_id']])) ?>">
+                <?= $escaper->escapeHtml(__('Parent Event #%1', $event['parent_event_id'])) ?>
+            </a>
+        <?php endif; ?>
+        <?php if ($block->getData('can_correct')): ?>
+            <a class="action-primary" href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/correction/preview',
+                ['event_id' => (int) $event['event_id']])) ?>"><?= $escaper->escapeHtml(__('Review Correction')) ?></a>
+        <?php endif; ?>
+    </div>
+</div>
+<section class="admin__page-section">
+    <div class="admin__page-section-title">
+        <h2 class="title"><?= $escaper->escapeHtml(__('Event Details')) ?></h2>
+    </div>
+    <table class="admin__table-secondary">
+        <tbody>
+        <?php foreach ($block->getSummary() as [$label, $value]): ?>
+            <tr>
+                <th scope="row"><?= $escaper->escapeHtml($label) ?></th>
+                <td><?= $escaper->escapeHtml($value ?? __('Unavailable')) ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?php if ($block->getData('can_hold')): ?>
+        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/hold')) ?>">
+            <?= $block->getBlockHtml('formkey') ?>
+            <input type="hidden" name="event_id" value="<?= (int) $event['event_id'] ?>"/>
+            <input type="hidden" name="held" value="<?= (int) !$event['held'] ?>"/>
+            <button type="submit" class="action-secondary">
+                <?= $escaper->escapeHtml($event['held'] ? __('Release Retention Hold') : __('Place Retention Hold')) ?>
+            </button>
+            <?= $escaper->escapeHtml(__('A hold preserves this event. Network addresses still expire.')) ?>
+        </form>
+    <?php endif; ?>
+</section>
+<section class="admin__page-section">
+    <div class="admin__page-section-title">
+        <h2 class="title"><?= $escaper->escapeHtml(__('Recorded Changes')) ?></h2>
+    </div>
+    <?php if (!$changes): ?>
+        <p><?= $escaper->escapeHtml(__('No field changes were recorded for this event.')) ?></p>
+    <?php else: ?>
+        <p><?= $escaper->escapeHtml(__('Current values come from stored rows at this scope. Missing rows may indicate inheritance or deletion. Check indexes, rules and the storefront before assuming a shopper price.')) ?></p>
+        <div class="kramkit-activity-scroll" tabindex="0" role="region"
+             aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+            <table class="data-grid">
+                <thead>
+                    <tr>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Field')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Before')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('After')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Current')) ?></th>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml(__('Current vs. After')) ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($changes as $field => $change): ?>
+                    <?php [$current, $comparison] = $block->compareCurrent($field, $change); ?>
+                    <?php $fieldHistoryUrl = $block->fieldHistoryUrl((string) $field); ?>
+                    <tr>
+                        <th scope="row">
+                            <?= $escaper->escapeHtml($block->fieldLabel($field)) ?>
+                            <?php if ($fieldHistoryUrl): ?>
+                                <br/><a href="<?= $escaper->escapeUrl($fieldHistoryUrl) ?>"><?= $escaper->escapeHtml(
+                                    __('History for %1', $block->fieldLabel($field))
+                                ) ?></a>
+                            <?php endif; ?>
+                        </th>
+                        <td><?= $escaper->escapeHtml($block->formatChangeValue($change['before'], $change['before_exists'])) ?></td>
+                        <td><?= $escaper->escapeHtml($block->formatChangeValue($change['after'], $change['after_exists'])) ?></td>
+                        <td><?= $escaper->escapeHtml($current) ?></td>
+                        <td><strong><?= $escaper->escapeHtml($comparison) ?></strong></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</section>
+<?php if (Timeline::hasRecord($event)): ?>
+    <section class="admin__page-section">
+        <div class="admin__page-section-title">
+            <h2 class="title"><?= $escaper->escapeHtml(__('Recent History for This Record and Scope')) ?></h2>
+        </div>
+        <p><a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/timeline', [
+            'event_id' => (int) $event['event_id'], 'mode' => Timeline::RECORD,
+        ])) ?>"><?= $escaper->escapeHtml(__('Open Full Record and Scope History')) ?></a></p>
+        <?php if ($history): ?>
+        <div class="kramkit-activity-scroll" tabindex="0" role="region"
+             aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+            <table class="admin__table-secondary">
+                <thead>
+                    <tr>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Event ID')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Occurred At (UTC)')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Admin')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Event Type')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Changed Fields')) ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($history as $row): ?>
+                        <tr>
+                            <td>
+                                <a href="<?= $escaper->escapeUrl($block->getUrl(
+                                    'kramkit_adminactivity/event/view',
+                                    ['event_id' => (int) $row['event_id']]
+                                )) ?>"><?= $escaper->escapeHtml($row['event_id']) ?></a>
+                            </td>
+                            <td><?= $escaper->escapeHtml($row['occurred_at']) ?></td>
+                            <td><?= $escaper->escapeHtml($row['actor_name'] ?? $row['actor_id'] ?? '—') ?></td>
+                            <td><?= $escaper->escapeHtml(EventType::label($row['event_type'])) ?></td>
+                            <td><?= $escaper->escapeHtml($row['changed_fields']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
+<?php if (Timeline::hasRequest($event)): ?>
+    <section class="admin__page-section">
+        <div class="admin__page-section-title">
+            <h2 class="title"><?= $escaper->escapeHtml(__('Related Events in This Operation')) ?></h2>
+        </div>
+        <p><a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/timeline', [
+            'event_id' => (int) $event['event_id'], 'mode' => Timeline::REQUEST,
+        ])) ?>"><?= $escaper->escapeHtml(__('Open Full Request Timeline')) ?></a></p>
+        <?php if ($relatedEvents): ?>
+        <div class="kramkit-activity-scroll" tabindex="0" role="region"
+             aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+            <table class="admin__table-secondary">
+                <thead>
+                    <tr>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Event ID')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Event Type')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Entity Type')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Entity ID')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Scope')) ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($relatedEvents as $relatedEvent): ?>
+                    <tr>
+                        <td>
+                            <a href="<?= $escaper->escapeUrl($block->getUrl(
+                                'kramkit_adminactivity/event/view',
+                                ['event_id' => (int) $relatedEvent['event_id']]
+                            )) ?>"><?= $escaper->escapeHtml($relatedEvent['event_id']) ?></a>
+                        </td>
+                        <td><?= $escaper->escapeHtml(EventType::label($relatedEvent['event_type'])) ?></td>
+                        <td><?= $escaper->escapeHtml($relatedEvent['entity_type'] ?? __('Unavailable')) ?></td>
+                        <td><?= $escaper->escapeHtml($relatedEvent['entity_id'] ?? __('Unavailable')) ?></td>
+                        <td><?= $escaper->escapeHtml($relatedEvent['scope'] ?? __('Unavailable')) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>

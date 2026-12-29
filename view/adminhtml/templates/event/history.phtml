@@ -1,0 +1,31 @@
+<?php
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\RecordHistory $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$snapshot = $block->snapshot();
+if ($snapshot === null) {
+    return;
+}
+$rows = $snapshot['rows'];
+?>
+<div class="admin__page-section" data-mage-init='{"KramKit_AdminActivityLog/js/check-updates":{}}'>
+    <button type="button" class="action-secondary" data-role="check-activity"
+            data-url="<?= $escaper->escapeUrl($snapshot['url']) ?>">
+        <?= $escaper->escapeHtml(__('Check for Newer Changes')) ?>
+    </button>
+    <span role="status" aria-live="polite" data-role="activity-status"></span>
+    <ul data-role="activity-links" hidden></ul>
+</div>
+<?php if ($rows): ?>
+<details class="admin__page-section">
+    <summary><?= $escaper->escapeHtml(__('Recent activity across scopes')) ?></summary>
+    <ul>
+        <?php foreach ($rows as $row): ?>
+            <li><a href="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/event/view',
+                ['event_id' => (int) $row['event_id']])) ?>">
+                <?= $escaper->escapeHtml(__('#%1 · %2 UTC · %3 · %4 · %5',
+                    $row['event_id'], $row['occurred_at'], $row['scope'], $row['event_type'], $row['changed_fields'])) ?>
+            </a></li>
+        <?php endforeach; ?>
+    </ul>
+</details>
+<?php endif; ?>

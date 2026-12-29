@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="KramKit_AdminActivityLog::view" title="Admin Activity Log" translate="title"
+             module="KramKit_AdminActivityLog" parent="Magento_Backend::system_tools" sortOrder="78"
+             action="kramkit_adminactivity/event/index" resource="KramKit_AdminActivityLog::view"/>
+        <add id="KramKit_AdminActivityLog::finding" title="Activity Findings" translate="title"
+             module="KramKit_AdminActivityLog" parent="Magento_Backend::system_tools" sortOrder="79"
+             action="kramkit_adminactivity/finding/index" resource="KramKit_AdminActivityLog::findings"/>
+        <add id="KramKit_AdminActivityLog::sessions" title="Active Admin Sessions" translate="title"
+             module="KramKit_AdminActivityLog" parent="Magento_Backend::system_tools" sortOrder="80"
+             action="kramkit_adminactivity/session/index" resource="KramKit_AdminActivityLog::sessions"/>
+        <add id="KramKit_AdminActivityLog::approve" title="Reviewed Corrections" translate="title"
+             module="KramKit_AdminActivityLog" parent="Magento_Backend::system_tools" sortOrder="81"
+             action="kramkit_adminactivity/correction/index" resource="KramKit_AdminActivityLog::approve"/>
+        <add id="KramKit_AdminActivityLog::health" title="Activity Health and Coverage" translate="title"
+             module="KramKit_AdminActivityLog" parent="Magento_Backend::system_tools" sortOrder="82"
+             action="kramkit_adminactivity/health/index" resource="KramKit_AdminActivityLog::view"/>
+    </menu>
+</config>

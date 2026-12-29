@@ -1,0 +1,77 @@
+<?php
+/** @var \KramKit\AdminActivityLog\Block\Adminhtml\Finding\Summary $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$findings = $block->getData('cases') ?? [];
+$notices = $block->getData('notices') ?? [];
+?>
+<?php if ($notices !== []): ?>
+    <h2><?= $escaper->escapeHtml(__('Unread Case Alerts')) ?></h2>
+    <div class="kramkit-activity-scroll" tabindex="0" role="region"
+         aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+        <table class="data-grid">
+            <thead>
+                <tr>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Case')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Delivered (UTC)')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Action')) ?></th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($notices as $notice): ?>
+                <?php $id = (int) $notice['finding_id']; ?>
+                <tr>
+                    <td>
+                        <a href="<?= $escaper->escapeUrl($block->findingUrl($id)) ?>">
+                            <?= $escaper->escapeHtml(__('#%1 %2', $id, $block->ruleLabel($notice['rule_code']))) ?>
+                        </a>
+                    </td>
+                    <td><?= $escaper->escapeHtml($notice['delivered_at']) ?></td>
+                    <td>
+                        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kramkit_adminactivity/finding/read')) ?>">
+                            <?= /* @noEscape */ $block->getBlockHtml('formkey') ?>
+                            <input type="hidden" name="finding_id" value="<?= $escaper->escapeHtmlAttr($id) ?>">
+                            <button type="submit" class="action-secondary"><?= $escaper->escapeHtml(__('Mark as Read')) ?></button>
+                        </form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+<?php endif; ?>
+
+<h2><?= $escaper->escapeHtml(__('Cases')) ?></h2>
+<?php if ($findings === []): ?>
+    <p><?= $escaper->escapeHtml(__('No cases found.')) ?></p>
+<?php else: ?>
+    <div class="kramkit-activity-scroll" tabindex="0" role="region"
+         aria-label="<?= $escaper->escapeHtmlAttr(__('Scrollable activity table')) ?>">
+        <table class="data-grid">
+            <thead>
+                <tr>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Case')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Opened (UTC)')) ?></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('Status')) ?></th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($findings as $finding): ?>
+                <?php $id = (int) $finding['finding_id']; ?>
+                <tr>
+                    <td>
+                        <a href="<?= $escaper->escapeUrl($block->findingUrl($id)) ?>">
+                            <?= $escaper->escapeHtml(__('#%1 %2', $id, $block->ruleLabel($finding['rule_code']))) ?>
+                        </a>
+                    </td>
+                    <td><?= $escaper->escapeHtml($finding['created_at']) ?></td>
+                    <td><?= $escaper->escapeHtml($finding['resolved_at'] === null ? __('Open') : __('Resolved')) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php if ($block->getData('has_older')): ?>
+        <?php $older = $block->getUrl('kramkit_adminactivity/finding/index', ['before' => $id]); ?>
+        <p><a href="<?= $escaper->escapeUrl($older) ?>"><?= $escaper->escapeHtml(__('Older Cases')) ?></a></p>
+    <?php endif; ?>
+<?php endif; ?>
