@@ -4,6 +4,10 @@
     <update handle="kramkit_activity_readability"/>
     <body>
         <referenceContainer name="content">
+            <block class="Magento\Backend\Block\Template" name="kramkit.admin.activity.journal.export"
+                   aclResource="KramKit_AdminActivityLog::journal_export"
+                   template="KramKit_AdminActivityLog::event/export.phtml"
+                   before="kramkit_admin_activity_event_listing"/>
             <uiComponent name="kramkit_admin_activity_event_listing"/>
         </referenceContainer>
     </body>

@@ -14,7 +14,7 @@ class RedactedEvent
     private const ACTIONS = [
         'credentials_accepted', 'credentials_rejected', 'logout', 'session_observed', 'session_terminated',
         'corrected', 'created', 'updated', 'deleted', 'grants_updated', 'started', 'completed', 'failed', 'cancelled',
-        'case_export', 'finding_resolved', 'hold', 'release', 'row_rejected', 'applied', 'rejected', 'approved', 'requested',
+        'case_export', 'journal_export', 'finding_resolved', 'hold', 'release', 'row_rejected', 'applied', 'rejected', 'approved', 'requested',
     ];
     private const CHANNELS = ['admin', 'rest', 'graphql', 'cli', 'cron', 'queue', 'bulk', 'system', 'unattributed', 'unknown'];
     private const OUTCOMES = ['success', 'failure', 'committed', 'denied', 'observed', 'unknown'];

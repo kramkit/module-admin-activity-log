@@ -17,6 +17,8 @@ class CsvTest extends TestCase
             "\tfirst",
             "@SUM(1,2)",
             "＝1",
+            "\u{0001}\tfirst",
+            " \u{2060}\rfirst",
             'Papetería, “東京”',
             "Line one\nLine two",
             'résumé',
@@ -31,7 +33,7 @@ class CsvTest extends TestCase
         $this->assertSame(['product_sku', 'scope'], fgetcsv($file, null, ',', '"', ''));
         foreach ($inputs as $index => $input) {
             $this->assertSame(
-                [($index < 6 ? "'" : '') . $input, 'stores/3'],
+                [($index < 8 ? "'" : '') . $input, 'stores/3'],
                 fgetcsv($file, null, ',', '"', '')
             );
         }

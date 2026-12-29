@@ -14,12 +14,31 @@ When detection is enabled, a matching event and its pending rule marker are stor
 | Integration privileges expanded | A supported integration gains an allowed resource or loses a recorded denied resource. | The committed grant change. |
 | Rapid repricing | At least ten captured product price or special-price changes for the same trusted Admin, integration or execution channel within five minutes. | Ten matching product events. |
 | Security setting changed | A supported Admin security, authentication or HTTPS setting is changed or its override is removed. | The committed scoped configuration event. |
+| Checkout configuration changed | A supported checkout, shipping, payment or minimum-order setting is added, changed, removed or changed by an approved correction. | The committed configuration event for that setting and storage scope. |
 | Repeated sign-in failures | At least five captured credential rejections across the installation within ten minutes. | Five rejection events. |
-| Case evidence exported | An authorized Admin successfully generates a case CSV. | The successful export audit event. |
+| Activity evidence exported | An authorized Admin successfully generates a case or journal CSV. | The successful export audit event. |
 
 Detection evaluates committed signals. Credential rejection is a native authentication observation. The sign-in pattern is installation-wide. A failed login has no recorded account identity. Price events without a verified actor or integration are grouped by execution channel. These findings require human review of the linked events.
 
 Overlapping windows for the same rule and signal group share a case. Each individual signal can open its case only once. Within a batch, signals from the same rule and group at the same recorded time share a window check. New cases retain the matching journal events that met the rule threshold.
+
+### Investigate a checkout change
+
+Each captured physical change opens its own finding with a link to the supporting journal event. The finding identifies the exact setting and its storage scope, including Default Config, the website or the store view. The rule covers changes recorded after installation or upgrade. It does not rescan journal history or replace older queued rules.
+
+| Setting | Tracked paths |
+| --- | --- |
+| Allow Guest Checkout | `checkout/options/guest_checkout` |
+| Flat Rate availability and price | `carriers/flatrate/active`, `carriers/flatrate/price` |
+| Free Shipping availability and minimum order amount | `carriers/freeshipping/active`, `carriers/freeshipping/free_shipping_subtotal` |
+| Check / Money Order, Bank Transfer Payment, Cash On Delivery Payment availability | `payment/checkmo/active`, `payment/banktransfer/active`, `payment/cashondelivery/active` |
+| Minimum Order Amount validation and amount | `sales/minimum_order/active`, `sales/minimum_order/amount` |
+
+1. Open the supporting event. Compare the recorded values with current storage and check later history for an authorized change or a completed correction. If an override was removed, check the value inherited at that scope.
+2. Follow the checkout check in the finding. For example, a Free Shipping minimum change calls for checking eligible carts on both sides of the intended threshold. Verify the applicable storefront and use a representative cart or address. The finding records configuration activity. Actual checkout availability also depends on eligibility, other settings and extensions.
+3. Resolve the finding after verifying an intended result. If a change still needs correction, use **Review Correction** from the source event when available and follow the [approval process](Corrections.md). An approved correction that changes the stored setting creates a new finding with the correction receipt as evidence.
+
+### Detection worker and inbox
 
 The scheduled worker runs every minute. It can process up to 20 consecutive transactions while journal markers or staged signals are waiting. A batch boundary can split two rules for the same event. Each rule remains pending until its own evaluation. The worker checks a two-second budget after each commit. Database waits can extend a run. Notices run once after the batches. A queue of 100,000 markers needs at least 200 transactions or ten full cron runs when no new markers arrive. Monitor the pending count, oldest event and actual cron completion in [Activity Health](Operations.md). Late commits remain eligible even after a larger event ID has been evaluated.
 

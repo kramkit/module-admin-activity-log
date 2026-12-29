@@ -96,6 +96,9 @@ class RecordChanges implements ObserverInterface, ResetAfterRequestInterface
     {
         $before = $snapshot['values'];
         $after = $this->read($model);
+        if ($before === $after) {
+            return;
+        }
         $type = $model instanceof Product ? 'product' : 'config';
         $id = $model instanceof Product ? (string) $model->getId() : (string) $model->getPath();
         $action = match (true) {
@@ -105,21 +108,18 @@ class RecordChanges implements ObserverInterface, ResetAfterRequestInterface
         };
 
         // Each row participates in the same default-connection transaction as the model write.
-        foreach (array_keys($before + $after) as $scope) {
-            $changes = $this->diff->compare($before[$scope] ?? [], $after[$scope] ?? []);
-            if ($changes) {
-                $this->recorder->record(
-                    $type . '.' . $action,
-                    'success',
-                    $snapshot['actor_id'],
-                    $snapshot['actor_name'],
-                    $type,
-                    $id,
-                    $changes,
-                    $scope,
-                    $after['default/0']['sku'] ?? $before['default/0']['sku'] ?? null
-                );
-            }
+        foreach ($this->diff->byScope($before, $after) as $scope => $changes) {
+            $this->recorder->record(
+                $type . '.' . $action,
+                'success',
+                $snapshot['actor_id'],
+                $snapshot['actor_name'],
+                $type,
+                $id,
+                $changes,
+                $scope,
+                $after['default/0']['sku'] ?? $before['default/0']['sku'] ?? null
+            );
         }
     }
 

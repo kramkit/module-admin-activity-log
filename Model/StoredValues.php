@@ -99,18 +99,21 @@ class StoredValues implements ResetAfterRequestInterface
         }
         $db = $this->resource->getConnection();
         $result = [];
-        foreach ($db->fetchAll($statement, $bind) as $row) {
-            if ((int) $row['attribute_id'] === -1) {
-                $stock[(int) $row['store_id']]['source/' . $row['source_code']] = [
-                    'sku' => (string) $row['value'],
-                    'quantity' => (string) $row['quantity'],
-                    'status' => (string) $row['status'],
+        // All query arms project scope, field and value first. Only stock has the final three fields.
+        foreach ($db->fetchAll($statement, $bind, \PDO::FETCH_NUM) as $row) {
+            [$scopeId, $attributeId, $value] = $row;
+            $attributeId = (int) $attributeId;
+            if ($attributeId === -1) {
+                [, , , $source, $quantity, $status] = $row;
+                $stock[(int) $scopeId]['source/' . $source] = [
+                    'sku' => (string) $value,
+                    'quantity' => (string) $quantity,
+                    'status' => (string) $status,
                 ];
                 continue;
             }
-            $scope = (int) $row['store_id'] === 0 ? 'default/0' : 'stores/' . (int) $row['store_id'];
-            $field = $names[(int) $row['attribute_id']];
-            $result[$scope][$field] = $row['value'] === null ? null : (string) $row['value'];
+            $scope = (int) $scopeId === 0 ? 'default/0' : 'stores/' . (int) $scopeId;
+            $result[$scope][$names[$attributeId]] = $value === null ? null : (string) $value;
         }
         return isset($result['default/0']['sku']) ? $result : [];
     }

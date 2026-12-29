@@ -1,6 +1,6 @@
 # KramKit Admin Activity Log
 
-Version 1.1.0 · Magento Open Source
+Version 1.2.0 · Magento Open Source
 
 Investigate a price, configuration or permission change in **System → Tools → Admin Activity Log**. Open **View** to compare what was stored before the change, what the operator wrote and what is stored now. Choose **History for Regular price** beside a price change to compare the before and after values across changes to that record and scope. Filter history by exact field, Admin ID, channel and UTC time range, see related actions and check which account or process initiated a supported operation.
 
@@ -10,6 +10,8 @@ Investigate a price, configuration or permission change in **System → Tools �
 | Follow a long operation or check for newer changes while editing | [Request and record history](docs/Investigation.md) |
 | Compare a price change with current store overrides and guest indexes | [Website price investigation](docs/PriceImpact.md) |
 | Check capture health, privacy and retention | [Operations](docs/Operations.md) |
+| Export the matching journal rows for a support request | [Filtered CSV](docs/Investigation.md#export-a-filtered-journal) |
+| Check what changed when guest checkout, shipping or payment settings change | [Checkout findings](docs/Evidence.md#detection-rules) |
 | Receive a finding by email, investigate it or export selected evidence | [Findings and evidence](docs/Evidence.md) |
 | End another active session or request a reviewed shipping, checkout or order minimum correction | [Corrections and sessions](docs/Corrections.md) |
 
@@ -20,7 +22,7 @@ Use an isolated copy first. Target Magento Open Source 2.4.8-p5 or 2.4.9 with th
 Back up the application and database. Install from [Packagist](https://packagist.org/packages/kramkit/module-admin-activity-log) in the Magento root.
 
 ```sh
-composer require kramkit/module-admin-activity-log:^1.1
+composer require kramkit/module-admin-activity-log:^1.2
 ```
 
 For a manual installation, place a single copy at `app/code/KramKit/AdminActivityLog` and verify the dependencies in the manifest. Keep only one installation method active. Run these commands from the Magento root during deployment.
@@ -34,6 +36,8 @@ bin/magento setup:static-content:deploy -f --area adminhtml en_US
 bin/magento cache:clean
 bin/magento kramkit:activity:health --self-test
 ```
+
+For upgrades from **1.1.x**, refresh the Admin static assets, including `js/export-journal.js`, rebuild dependency injection and restart workers. Run the normal upgrade commands to refresh permissions. There is no new database table in 1.2.0. Grant **Export Filtered Activity Journal** only to reviewers who need downloads. Review existing inbox and email recipients before rollout. With detection enabled, new checkout setting changes and journal downloads can generate notifications. Existing history is not rescanned.
 
 For upgrades from **1.0.x**, pause writers and scheduled workers, update the package within the allowed range and run the deployment commands above. This release adds a finding email queue and path-specific revision counters. Existing shipping guards stay in place. The five new [correction targets](docs/Corrections.md) require separate installation. Email is off until explicitly configured. If upgrading from 1.0.0, refresh the Admin assets on every node and run the [two-session check](docs/Investigation.md#check-for-intervening-edits).
 
@@ -53,6 +57,7 @@ Assign only the necessary permissions in **System → Permissions → User Roles
 
 * **View Admin Activity Log** opens the grid, event details, health and linked history. Add **View Personal Activity Details** only for authorized investigators.
 * **Manage Activity Policies and Holds** controls global policy and authorizes hold changes with journal access. Configuration also requires access to Magento's configuration area.
+* **Export Filtered Activity Journal** requires journal access. It permits a filtered CSV of up to 1,000 matches across pages. Personal columns require the separate personal details permission. Every successful download has an export receipt.
 * **Review Activity Findings** requires journal access. **Export Activity Cases** additionally authorizes selected fields and scope. The generic grid CSV and XML actions are disabled for this listing.
 * **View Admin Sessions** is separate from **Terminate Admin Sessions**. Termination requires both and a current local password.
 * **Request Configuration Corrections** and **Approve Configuration Corrections** require the native configuration permission for that setting. Give requesters journal access to select a source. One person cannot approve their own request.
@@ -99,7 +104,7 @@ The reader accepts numerical strings, an empty string or stored NULL on these sp
 
 ## Verification
 
-See [verification and release limits](docs/Verification.md). Run the focused tests from a Magento development checkout.
+See [verification and release limits](docs/Verification.md). The [128 MiB test results](docs/Verification.md#128-mib-buffer-pool-results) distinguish local Unix socket and TCP runs, including interrupted attempts. Run the focused tests from a Magento development checkout.
 
 ```sh
 vendor/bin/phpunit --bootstrap app/bootstrap.php --no-configuration --do-not-cache-result app/code/KramKit/AdminActivityLog/Test/Unit

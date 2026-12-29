@@ -45,6 +45,26 @@ class EventRecorderTest extends TestCase
         self::assertNotSame($rows[0]['correlation_id'], $rows[2]['correlation_id']);
     }
 
+    public function testOnlyNullColumnsAreOmittedFromAStoredChange(): void
+    {
+        $db = $this->createMock(AdapterInterface::class);
+        $row = [];
+        $db->expects(self::once())->method('insert')
+            ->willReturnCallback(static function (string $table, array $data) use (&$row): int {
+                $row = $data;
+                return 1;
+            });
+        $changes = ['price' => ['before' => null, 'after' => '0', 'before_exists' => false, 'after_exists' => true]];
+        $this->recorder($db, new NullLogger())->record(
+            'product.updated', 'success', 8, '', 'product', '17', $changes, 'default/0', '0', 0
+        );
+        self::assertSame('', $row['actor_name']);
+        self::assertSame('0', $row['product_sku']);
+        self::assertSame(0, $row['parent_event_id']);
+        self::assertArrayNotHasKey('prior_sku', $row);
+        self::assertSame($changes, json_decode($row['changes'], true, flags: JSON_THROW_ON_ERROR));
+    }
+
     public function testStorageFailureReportsOnlyExceptionTypeAndPreservesCaller(): void
     {
         $db = $this->createMock(AdapterInterface::class);

@@ -75,6 +75,7 @@ class EventRecorder implements ResetAfterRequestInterface
         }
         $table = $this->resource->getTableName('kramkit_admin_activity_event');
         $batch = [];
+        $columns = [];
         $bytes = 0;
         foreach ($changes as [$event, $id, $delta, $scope, $sku]) {
             try {
@@ -86,14 +87,16 @@ class EventRecorder implements ResetAfterRequestInterface
                 continue;
             }
             $size = strlen(implode('', $row));
+            $keys = array_keys($row);
             // Identical ordered columns keep omitted defaults and explicit zeroes distinct.
             if ($batch && (count($batch) >= 250 || $bytes + $size > 262144
-                || array_keys($row) !== array_keys($batch[0]))
+                || $keys !== $columns)
             ) {
                 $this->flushProducts($db, $table, $batch);
                 $batch = [];
                 $bytes = 0;
             }
+            $columns = $keys;
             $batch[] = $row;
             $bytes += $size;
         }
@@ -182,7 +185,11 @@ class EventRecorder implements ResetAfterRequestInterface
             $row['changes'] = json_encode($row['changes'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         }
         // The redacted payload and detection marker share the journal's atomic INSERT.
-        return array_filter($row, static fn ($value): bool => $value !== null);
+        // Only omit SQL defaults. Keep explicit zero, an empty label and nested JSON nulls.
+        foreach (array_keys($row, null, true) as $column) {
+            unset($row[$column]);
+        }
+        return $row;
     }
 
     public function skip(string $code): void

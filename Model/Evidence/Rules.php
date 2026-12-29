@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace KramKit\AdminActivityLog\Model\Evidence;
 
+use KramKit\AdminActivityLog\Model\Correction\Targets;
 use Magento\Framework\Phrase;
 
 class Rules
@@ -11,6 +12,7 @@ class Rules
     public const INTEGRATION = 'integration_grants';
     public const REPRICING = 'rapid_repricing';
     public const SECURITY = 'security_settings';
+    public const CHECKOUT = 'checkout_configuration';
     public const SIGN_IN = 'sign_in_failures';
     public const EXPORT = 'sensitive_exports';
 
@@ -28,11 +30,19 @@ class Rules
         $changes = is_array($changes) ? $changes : [];
         $entityType = $event['entity_type'] ?? '';
         $entityId = (string) ($event['entity_id'] ?? '');
-        if ($eventType === 'evidence.case_export') {
+        if ($eventType === 'evidence.case_export' || $eventType === 'evidence.journal_export') {
             return [self::EXPORT, 'installation'];
         }
-        if ($entityType === 'config' && $this->securitySetting($entityId)) {
-            return [self::SECURITY, 'installation'];
+        if ($entityType === 'config') {
+            if ($this->securitySetting($entityId)) {
+                return [self::SECURITY, 'installation'];
+            }
+            return $this->checkoutSignal(
+                $eventType,
+                $entityId,
+                (string) ($event['scope'] ?? ''),
+                $changes['value'] ?? null
+            );
         }
         if ($entityType === 'integration' && $this->gainsResources($changes)) {
             return [self::INTEGRATION, 'installation'];
@@ -81,8 +91,9 @@ class Rules
             self::INTEGRATION => __('Integration privileges expanded'),
             self::REPRICING => __('Rapid repricing'),
             self::SECURITY => __('Security setting changed'),
+            self::CHECKOUT => __('Checkout configuration changed'),
             self::SIGN_IN => __('Repeated sign-in failures'),
-            self::EXPORT => __('Case evidence exported'),
+            self::EXPORT => __('Activity evidence exported'),
             default => $code,
         };
     }
@@ -94,10 +105,53 @@ class Rules
             self::INTEGRATION => __('An integration gained allowed resources or lost denied resources. Review the grant against the integration’s intended permissions.'),
             self::REPRICING => __('At least 10 recorded product price changes occurred within five minutes for the same identified actor or execution channel.'),
             self::SECURITY => __('A tracked Admin, authentication, or HTTPS configuration value changed. Review the stored scope and the expected policy.'),
+            self::CHECKOUT => __('Open the supporting event to compare the recorded change with current storage. Check later history for an authorized change or a completed correction. Resolve the finding after verifying an intended result. If a correction is still needed, use Review Correction when available on the event.'),
             self::SIGN_IN => __('At least five credential rejections occurred within ten minutes across this installation. The captured events do not identify the attempted account.'),
-            self::EXPORT => __('An authorized administrator generated a CSV containing case evidence. Review the linked export event for the selected case, scope and fields.'),
+            self::EXPORT => __('An authorized administrator generated a CSV containing activity evidence. Review the linked export event for its recorded details.'),
             default => __('Review the supporting activity events.'),
         };
+    }
+
+    public static function checkoutCheck(string $path): ?Phrase
+    {
+        return match ($path) {
+            Targets::GUEST_CHECKOUT => __('Review Allow Guest Checkout. Try continuing checkout while signed out.'),
+            Targets::FLAT_RATE_ENABLED => __('Review Flat Rate availability. Check delivery options with an eligible address.'),
+            Targets::FLAT_RATE => __('Review the Flat Rate price. Check the delivery charge on a representative cart and address.'),
+            Targets::FREE_SHIPPING_ENABLED => __('Review Free Shipping availability. Check delivery options with an eligible cart and address.'),
+            Targets::FREE_SHIPPING => __('Review the Free Shipping minimum order amount. Compare delivery options for carts just below and just above the intended threshold.'),
+            'payment/checkmo/active' => __('Review Check / Money Order availability. Check the payment options for an eligible cart and billing address.'),
+            'payment/banktransfer/active' => __('Review Bank Transfer Payment availability. Check the payment options for an eligible cart and billing address.'),
+            'payment/cashondelivery/active' => __('Review Cash On Delivery Payment availability. Check the payment options for an eligible cart and billing address.'),
+            Targets::MINIMUM_ORDER_ENABLED => __('Review whether Minimum Order Amount validation is enabled and the amount it uses. Try proceeding to checkout with a cart below the intended minimum.'),
+            Targets::MINIMUM_ORDER_AMOUNT => __('Review the Minimum Order Amount and whether validation is enabled. Try proceeding to checkout with carts just below and just above the intended minimum.'),
+            default => null,
+        };
+    }
+
+    private function checkoutSignal(string $eventType, string $path, string $scope, mixed $change): ?array
+    {
+        if (!is_array($change) || !preg_match('~^(?:default/0|(?:websites|stores)/[1-9][0-9]{0,9})$~D', $scope)) {
+            return null;
+        }
+        $before = $change['before_exists'] ?? null;
+        $after = $change['after_exists'] ?? null;
+        if (!is_bool($before) || !is_bool($after)
+            || !array_key_exists('before', $change) || !array_key_exists('after', $change)
+        ) {
+            return null;
+        }
+        $changed = match ($eventType) {
+            'config.created' => !$before && $after,
+            'config.deleted' => $before && !$after,
+            'config.updated' => $before && $after && $change['before'] !== $change['after'],
+            'config.corrected' => $before !== $after || ($before && $change['before'] !== $change['after']),
+            default => false,
+        };
+        if (!$changed || self::checkoutCheck($path) === null) {
+            return null;
+        }
+        return [self::CHECKOUT, $scope . ':' . $path];
     }
 
     private function securitySetting(string $entityId): bool

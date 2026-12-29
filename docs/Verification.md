@@ -1,6 +1,6 @@
 # Verification and release limits
 
-Local qualification · 1.1.0 · 29 December 2026
+Local qualification · 1.2.0 · 29 December 2026
 
 Run destructive checks only on a disposable Magento installation with synthetic records and disabled outbound mail. Preserve an untouched backup before testing the optional database guard. Release qualification used isolated installations. No merchant pilot or independent usability trial was conducted.
 
@@ -19,6 +19,31 @@ KRAMKIT_ACTIVITY_INTEGRATION=1 vendor/bin/phpunit -c dev/tests/integration/phpun
 ```
 
 The Magento test runner must bootstrap the module on the isolated database. Some distributions ship a sample runner configuration that must first be copied and configured. For a custom integration bootstrap, pass its path with `--bootstrap` and select `--no-configuration`. Never opt into these tests on a live shop.
+
+## 1.2.0 verification
+
+* Follow the 1.1.0 guard and delivery checks below. Upgrade from 1.1.0 with a prefixed database. Verify an existing price change by ID and compare its stored JSON byte for byte.
+* Exercise [Export Filtered CSV](Investigation.md#export-a-filtered-journal) as a reviewer with export permission and without personal access. Confirm that identity columns and hidden filters are unavailable. Repeat with full access. Compare the exact SKU, numeric and date filters with the grid. Check a spreadsheet-like SKU and a result spanning multiple pages. Try zero, 1,000 and 1,001 matches, no filter and a role without export. Only successful exports should leave a receipt with filter names, identity-column status and a row count.
+* Save a website guest-checkout override, then save the same value again. Run detection, verify one finding, compare the website ID with the source and follow the setting-specific guidance. Test email with a local SMTP receiver. Confirm that the message has a finding reference and no raw configuration, operator name or session key. Run delivery twice and verify one handoff.
+* Run the single-event integration test with 500 signals, including duplicate and previously recorded triggers. Compare actual finding IDs, links and both queues, then replay. Check that windows for unsuccessful sign-ins and repricing still group overlapping evidence.
+* Set an explicit zero in a 1,000-product price update. Repeating zero should generate only the operation records. Roll back the entire batch and verify the catalog and journal. Exercise concurrent writes to one product with successful commits and deliberate rollbacks.
+
+### 128 MiB buffer pool results
+
+Each control and candidate pair used matching Magento Open Source installations with ten catalog and inventory table checksums verified at the start of the comparison. The final local run used production mode, PHP 8.4.18 with OPcache and no JIT, and one MySQL 8.4.8 server via a local Unix socket. The InnoDB buffer pool was 128 MiB, with REPEATABLE READ and log flushing at commit. Detection was enabled. Email and forwarding were disabled for timing. The workload changed a stocked simple product's global EUR price with scheduled indexers. Timers cover the native save through commit, excluding the preceding reload. Each block checks stored prices, stock, write counts, actor and journal history.
+
+| Version | Writers per side | Control p95, ms | Module p95, ms | Pooled change | Highest 500-pair change |
+|---|---:|---:|---:|---:|---:|
+| 2.4.8-p5 | 1 | 7.503 | 7.357 | -1.95% | -0.02% |
+| 2.4.8-p5 | 2 | 19.591 | 19.316 | -1.40% | -0.05% |
+| 2.4.9 | 1 | 8.965 | 8.714 | -2.79% | +0.93% |
+| 2.4.9 | 2 | 18.312 | 18.041 | -1.48% | +0.79% |
+
+All 36 completed 500-pair series, 12 groups of 1,500 and four pooled comparisons of 4,500 passed a strict 5% threshold. The highest group was +1.16%. Each comparison divides the module's nearest-rank p95 by the control p95 and subtracts one. All 18,000 matched pairs had one fewer SQL profiler entry on the candidate.
+
+The result is specific to this setup. Local TCP with OPcache in production mode passed 35 of 36 series with a peak of +5.25%. A matched default-mode CLI test without OPcache also passed 35 of 36, peaking at +11.63%. Host activity varied across runs. A control-only comparison once reached +15.05%. These tests cannot establish a causal advantage for socket transport or predict performance on a merchant workload.
+
+Concurrent native inserts of null date attributes occasionally deadlocked on Magento 2.4.9, including on the unmodified control. One control interruption in the socket run required a new full group of 1,500 pairs. No individual timed saves were retried. Earlier attempts also included an interruption with the module enabled. Monitor lock waits and test the store's own product attributes, extensions, write concurrency and database transport before rollout.
 
 ## 1.1.0 verification
 

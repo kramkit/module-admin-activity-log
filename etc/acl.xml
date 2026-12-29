@@ -15,6 +15,7 @@
                         <resource id="KramKit_AdminActivityLog::terminate" title="Terminate Admin Sessions" translate="title" sortOrder="84"/>
                         <resource id="KramKit_AdminActivityLog::correct" title="Request Configuration Corrections" translate="title" sortOrder="85"/>
                         <resource id="KramKit_AdminActivityLog::approve" title="Approve Configuration Corrections" translate="title" sortOrder="86"/>
+                        <resource id="KramKit_AdminActivityLog::journal_export" title="Export Filtered Activity Journal" translate="title" sortOrder="87"/>
                     </resource>
                 </resource>
             </resource>

@@ -9,6 +9,8 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 class Detector
 {
     private const BATCH = 500;
+    // At most 2,048 notice rows per channel at the policy limit of 32 recipients.
+    private const SINGLE_EVENT_BATCH = 64;
 
     public function __construct(
         private readonly ResourceConnection $resource,
@@ -74,6 +76,13 @@ class Detector
 
     private function evaluateBatch(AdapterInterface $db, array $batch, array $recipients, string $now): void
     {
+        $singleEvents = [];
+        $flush = function () use ($db, &$singleEvents, $recipients, $now): void {
+            if ($singleEvents) {
+                $this->evaluateSingleEvents($db, $singleEvents, $recipients, $now);
+                $singleEvents = [];
+            }
+        };
         $evaluatedTimes = [];
         $knownWindows = [];
         $batchWindows = $this->qualifyingBatchWindows($batch);
@@ -82,7 +91,10 @@ class Detector
             $bucket = $signal['bucket'];
             $at = $signal['occurred_at'];
             if ($this->rules->windowSeconds($rule) === 0) {
-                $this->evaluate($db, $signal, $recipients, $now, []);
+                $singleEvents[] = $signal;
+                if (count($singleEvents) === self::SINGLE_EVENT_BATCH) {
+                    $flush();
+                }
                 continue;
             }
             // Equal-time triggers select the same window, even when the supporting IDs differ.
@@ -95,11 +107,86 @@ class Detector
             if ($this->overlaps($windows, $start, $at)) {
                 continue;
             }
-            $window = $this->evaluate($db, $signal, $recipients, $now, $windows);
+            $window = $this->evaluate($db, $signal, $recipients, $now, $windows, $flush);
             if ($window !== null) {
                 $knownWindows[$rule][$bucket][] = $window;
             }
         }
+        $flush();
+    }
+
+    private function evaluateSingleEvents(AdapterInterface $db, array $signals, array $recipients, string $now): void
+    {
+        $findings = $this->resource->getTableName('kramkit_admin_activity_finding');
+        $fresh = array_diff_key($signals, $this->findingIds($db, $findings, $signals));
+        if (!$fresh) {
+            return;
+        }
+        $db->insertMultiple($findings, array_values(array_map(static fn (array $signal): array => [
+            'rule_code' => $signal['rule_code'],
+            'bucket' => $signal['bucket'],
+            'trigger_event_id' => $signal['event_id'],
+            'window_start' => $signal['occurred_at'],
+            'window_end' => $signal['occurred_at'],
+            'created_at' => $now,
+        ], $fresh)));
+        $ids = count($fresh) === 1
+            ? [array_key_first($fresh) => $db->lastInsertId($findings)]
+            : $this->findingIds($db, $findings, $fresh);
+        $links = [];
+        foreach ($fresh as $slot => $signal) {
+            if (empty($ids[$slot])) {
+                throw new \UnexpectedValueException('A new finding could not be matched to its trigger.');
+            }
+            $links[] = ['finding_id' => $ids[$slot], 'event_id' => $signal['event_id']];
+        }
+        $db->insertMultiple($this->resource->getTableName('kramkit_admin_activity_finding_event'), $links);
+        $this->queueNotices($db, array_column($links, 'finding_id'), $recipients, $now);
+    }
+
+    /** Use the unique rule/trigger index and keep MySQL's rule comparison semantics. */
+    private function findingIds(AdapterInterface $db, string $table, array $signals): array
+    {
+        $byRule = [];
+        foreach ($signals as $slot => $signal) {
+            $byRule[$signal['rule_code']][$signal['event_id']] = $slot;
+        }
+        $ids = [];
+        if (count($byRule) === 1) {
+            $rule = array_key_first($byRule);
+            $slots = $byRule[$rule];
+            $query = $db->select()->from($table, ['trigger_event_id', 'finding_id'])
+                ->where('rule_code = ?', (string) $rule)->where('trigger_event_id IN (?)', array_keys($slots));
+            foreach ($db->fetchPairs($query) as $eventId => $findingId) {
+                $ids[$slots[$eventId]] = $findingId;
+            }
+            return $ids;
+        }
+
+        // Tag matches with the submitted rule groups using the same database comparison as the filter.
+        // An alternative spelling can match a stored rule, so the stored text cannot identify the group.
+        $groups = [];
+        $filters = [];
+        $tags = [];
+        foreach ($byRule as $rule => $slots) {
+            $group = count($groups);
+            $groups[] = $slots;
+            $filter = $db->quoteInto('rule_code = ?', (string) $rule) . ' AND '
+                . $db->quoteInto('trigger_event_id IN (?)', array_keys($slots));
+            $filters[] = '(' . $filter . ')';
+            $tags[] = "IF({$filter}, {$group}, NULL)";
+        }
+        $query = $db->select()->from($table, [
+            'trigger_event_id',
+            'finding_id',
+            'submitted_groups' => new \Zend_Db_Expr("CONCAT_WS(',', " . implode(', ', $tags) . ')'),
+        ])->where(implode(' OR ', $filters));
+        foreach ($db->fetchAll($query) as $row) {
+            foreach (explode(',', $row['submitted_groups']) as $group) {
+                $ids[$groups[(int) $group][$row['trigger_event_id']]] = $row['finding_id'];
+            }
+        }
+        return $ids;
     }
 
     /** The batch can prove a backward window qualifies. A finding still uses the exact indexed evidence. */
@@ -145,7 +232,8 @@ class Detector
         array $signal,
         array $recipients,
         string $now,
-        array $knownWindows
+        array $knownWindows,
+        \Closure $beforeInsert
     ): ?array {
         $rule = $signal['rule_code'];
         $window = $this->supportingEvents($db, $signal);
@@ -157,20 +245,17 @@ class Detector
             return null;
         }
         $findings = $this->resource->getTableName('kramkit_admin_activity_finding');
-        $existing = $db->select()->from($findings, ['window_start', 'window_end'])->where('rule_code = ?', $rule);
-
-        if ($this->rules->windowSeconds($rule) > 0) {
-            $existing->where('bucket = ?', $signal['bucket'])
-                ->where('window_end >= ?', $start)
-                ->where('window_start <= ?', $end);
-        } else {
-            $existing->where('trigger_event_id = ?', $signal['event_id']);
-        }
+        $existing = $db->select()->from($findings, ['window_start', 'window_end'])->where('rule_code = ?', $rule)
+            ->where('bucket = ?', $signal['bucket'])
+            ->where('window_end >= ?', $start)
+            ->where('window_start <= ?', $end);
         $match = $db->fetchRow($existing->limit(1));
         if ($match !== false) {
             return [$match['window_start'], $match['window_end']];
         }
 
+        // Keep finding IDs in processing order when this window will add a finding.
+        $beforeInsert();
         $db->insert($findings, [
             'rule_code' => $rule,
             'bucket' => $signal['bucket'],
@@ -185,24 +270,28 @@ class Detector
             static fn ($id): array => ['finding_id' => $findingId, 'event_id' => $id],
             $ids
         ));
+        $this->queueNotices($db, [$findingId], $recipients, $now);
+        return [$start, $end];
+    }
+
+    private function queueNotices(AdapterInterface $db, array $findingIds, array $recipients, string $now): void
+    {
         foreach (array_filter($recipients) as $channel => $userIds) {
             $notices = $this->resource->getTableName('kramkit_admin_activity_' . $channel);
-            $db->insertMultiple($notices, array_map(
-                static fn ($id): array => ['finding_id' => $findingId, 'recipient_id' => $id, 'created_at' => $now],
-                $userIds
-            ));
+            $rows = [];
+            foreach ($findingIds as $findingId) {
+                foreach ($userIds as $userId) {
+                    $rows[] = ['finding_id' => $findingId, 'recipient_id' => $userId, 'created_at' => $now];
+                }
+            }
+            $db->insertMultiple($notices, $rows);
         }
-        return [$start, $end];
     }
 
     private function supportingEvents(AdapterInterface $db, array $signal): ?array
     {
         $seconds = $this->rules->windowSeconds($signal['rule_code']);
         $at = $signal['occurred_at'];
-        if ($seconds === 0) {
-            return [$at, $at, [$signal['event_id']]];
-        }
-
         $instant = strtotime($at . ' UTC');
         $needed = $this->rules->threshold($signal['rule_code']);
         $base = $db->select()
