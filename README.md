@@ -1,5 +1,7 @@
 # KramKit Admin Activity Log
 
+> [Guided demo](https://kramkit.com/extensions/admin-activity-log/#demo) · [Screenshots](https://kramkit.com/extensions/admin-activity-log/#extension-screenshots-title) · [Installation](https://kramkit.com/extensions/admin-activity-log/#installation) · [Check compatibility](https://kramkit.com/tools/compatibility/) · [Request a free assessment](https://kramkit.com/assessment/?service=install&module=admin-activity-log)
+
 Version 1.3.0 · Magento Open Source
 
 Investigate a price, configuration or permission change in **System → Tools → Admin Activity Log**. Open **View** to compare what was stored before the change, what the operator wrote and what is stored now. Choose **History for Regular price** beside a price change to compare the before and after values across changes to that record and scope. Filter history by exact field, Admin ID, channel and UTC time range, see related actions and check which account or process initiated a supported operation.
